@@ -1,0 +1,32 @@
+# Origin Game
+
+Kumpulan game jadul dan game baru yang langsung main di browser, dibuat dengan Vite, Svelte 5, dan Three.js.
+
+**Game baru:** Simulator Pejabat Konoha (3D), Menara Koperasi.
+**Game jadul:** Ular Jadul, Bola Mantul, Bola Turun, Tembak Angkasa, Puzzle Geser.
+
+## Menjalankan
+
+```bash
+npm install
+npm run dev       # server lokal
+npm run build     # hasilnya satu berkas: dist/index.html
+npm run preview   # lihat hasil build
+```
+
+## Isi folder
+
+| Folder | Isi |
+|---|---|
+| `src/*.svelte` | Halaman dan tampilan tiap game |
+| `src/lib/` | Aturan main dan mesin gambar |
+| `src/assets/` | Gambar, tekstur, dan audio |
+| `src/origin/` | Berkas Origin Design System |
+| `.claude/skills/impeccable/` | Skill Impeccable (lisensinya ada di folder itu) |
+
+## Pengaturan
+
+Di `src/config.js`:
+
+- `TAUTAN_GIM`: alamat game kalau sudah online, dipakai tombol bagikan.
+- `SEMBUNYI`: game yang disembunyikan dulu. Sekarang Kriket dan Sudoku Mini.

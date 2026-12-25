@@ -1,0 +1,196 @@
+<script>
+  import { buatTahan, cegahTahan } from './lib/sentuh.js';
+  import { onMount, tick } from 'svelte';
+  import Ikon from './Ikon.svelte';
+  import Bagikan from './Bagikan.svelte';
+  import { buatTotot } from './lib/totot.js';
+  import { bantu } from './lib/tempo.js';
+  import { bukaAkses } from './lib/akses.svelte.js';
+
+  let { kembali, penuhkan } = $props();
+  let kanvas = $state(), game;
+  let tiga = $state(true), siap = $state(false);
+  let info = $state({ layar: 'MENU' });
+  let hud = $state({ jarak: 0, energi: 100, laju: 0, teks: '', sirine: false, pacu: false, protes: 0 });
+  let suara = $state(true), panel = $state('utama');
+  // pilihan grafik: HP mulai dari Lancar, laptop dari Tinggi; pilihan terakhir diingat
+  const simpanan = (() => { try { return localStorage.getItem('mutuPejabat'); } catch { return null; } })();
+  let mutu = $state(simpanan === 'tinggi' || simpanan === 'lancar' ? simpanan : matchMedia('(pointer: coarse)').matches ? 'lancar' : 'tinggi'), diturunkan = $state(false), panggung3d;
+  function gantiMutu(v) { if (v === mutu) return; mutu = v; diturunkan = false; panggung3d?.mutu(v); try { localStorage.setItem('mutuPejabat', v); } catch { /* tidak apa-apa */ } }
+  // di akhir permainan: warga bicara dulu, baru rapornya muncul
+  let raporSiap = $state(false);
+  const akhir = $derived(info.layar === 'GAMEOVER' || info.layar === 'SAMPAI');
+  $effect(() => { raporSiap = false; if (!akhir) return; const t = setTimeout(() => (raporSiap = true), info.layar === 'SAMPAI' ? 10000 : 12000); return () => clearTimeout(t); });
+
+  onMount(() => {
+    let batal = false;
+    (async () => {
+      const ui = { layar: (x) => (info = x), hud: (x) => (hud = x) };
+      let panggung = null;
+      try {
+        await Promise.race([document.fonts?.load('700 40px "League Spartan"'), new Promise((o) => setTimeout(o, 800))]);
+        const m = await import('./lib/totot3d.js'), gambar = await m.muatTekstur();
+        if (batal) return;
+        panggung = panggung3d = m.buatPanggung(kanvas, { gambar, mutu, saatTurun: () => { mutu = 'lancar'; diturunkan = true; } });
+      } catch (e) { // WebGL ga ada: balik ke gambar 2D di kanvas baru
+        console.info('Mode 2D dipakai:', e?.message);
+        tiga = false; await tick();
+      }
+      if (batal) return;
+      game = buatTotot(kanvas, ui, panggung); game.suara(suara); siap = true;
+    })();
+    return () => { batal = true; game?.hancur(); };
+  });
+
+  const arahKunci = { ArrowLeft: 'left', a: 'left', 4: 'left', ArrowRight: 'right', d: 'right', 6: 'right' };
+  function kunci(e, tekan) {
+    if (!game || e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    const l = game.state.screen, arah = arahKunci[k];
+    if (arah) { if (l === 'PLAYING') { e.preventDefault(); game.input[arah] = tekan; } else if (!tekan) game.input[arah] = false; return; }
+    if (l === 'PLAYING' && (k === 's' || k === 'ArrowUp' || k === '8')) { e.preventDefault(); if (!bantu.sekali) game.input.sirine = tekan; else if (tekan && !e.repeat) game.input.sirine = !game.input.sirine; return; }
+    if (!tekan) return;
+    if (k === 'Escape') return game.jeda();
+    if (l === 'PLAYING' && (k === 'k' || k === ' ')) { e.preventDefault(); return game.klakson(); }
+    if (e.target.closest?.('button,a,summary,input')) return;
+    if (k === 'Enter') { e.preventDefault(); if (l === 'PAUSED') game.jeda(); else if (l !== 'PLAYING' && !akhir) main(); else if (akhir) { if (raporSiap) game.mulai(); else raporSiap = true; } }
+  }
+  const tahan = buatTahan(() => game?.input);
+  function tekan(node) { cegahTahan(node); node.addEventListener('pointerdown', (e) => { e.preventDefault(); game?.klakson(); }); }
+  // rapor di akhir permainan
+  const predikat = $derived(info.nilai >= 85 ? 'Pejabat Teladan' : info.nilai >= 65 ? 'Pejabat Bijaksana' : info.nilai >= 40 ? 'Lumayan, Masih Bisa Lebih Baik' : 'Perlu Banyak Belajar');
+  const pesanBijak = $derived(
+    info.sirine > 12 && info.sirine * 1.3 >= info.senggolan * 7 ? 'Sirine itu buat keadaan darurat, bukan biar cepat sampai rapat.'
+    : info.senggolan > 3 ? 'Jalan ini milik bersama. Pejabat yang baik ikut antre, sama seperti warganya.'
+    : info.layar === 'SAMPAI' ? 'Jabatan itu amanah. Sampai tujuan tanpa merugikan orang lain, itu baru hebat.'
+    : 'Jabatan itu amanah, bukan jalan pintas.');
+  function main() { panel = 'utama'; penuhkan?.(); game.mulai(); }
+  function keMenu() { panel = 'utama'; game.menu(); }
+  function gantiSuara() { suara = !suara; game?.suara(suara); }
+</script>
+
+{#snippet kepala(judul)}
+  <div class="awal__kepala">
+    <button class="btn btn--ghost btn--icon btn--sm" type="button" onclick={() => (panel = 'utama')} aria-label="Balik"><Ikon nama="arrow-left" /></button>
+    <h2>{judul}</h2>
+  </div>
+{/snippet}
+
+{#snippet isiPanduan()}
+  {@render kepala('Cara main')}
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+  <ul class="panduan" tabindex="0" aria-label="Cara main">
+    <li><span class="panduan__ikon"><Ikon nama="arrow-left" /><Ikon nama="arrow-right" /></span><div><strong>Kiri dan kanan</strong><p>Tahan buat pindah lajur. Cari celah, jangan nyenggol.</p></div></li>
+    <li><span class="panduan__ikon"><Ikon nama="volume-2" /></span><div><strong>Tin tin</strong><p>Klakson sekali buat kendaraan yang dekat.</p></div></li>
+    <li><span class="panduan__ikon panduan__ikon--sirine"><Ikon nama="siren" /></span><div><strong>Tot tot</strong><p>Tahan, semua minggir. Tapi energinya berkurang dan warga makin kesal.</p></div></li>
+    <li><span class="panduan__ikon panduan__ikon--petir"><Ikon nama="zap" /></span><div><strong>Petir kuning</strong><p>Ambil di jalan, energi pulih lebih cepat.</p></div></li>
+    <li><span class="panduan__ikon"><Ikon nama="megaphone" /></span><div><strong>Protes warga</strong><p>Kalau penuh, kamu dihentikan. Nyetir santun bikin reda lagi.</p></div></li>
+    <li><span class="panduan__ikon"><Ikon nama="map-pin" /></span><div><strong>Balai Warga</strong><p>Tujuannya 3 km. Sampai sana kamu dapat rapor.</p></div></li>
+  </ul>
+  <p class="awal__kecil awal__papan">Keyboard: panah buat belok, <kbd>S</kbd> buat tot tot, <kbd>K</kbd> buat tin tin, <kbd>Esc</kbd> buat jeda, <kbd>F</kbd> buat layar penuh.</p>
+{/snippet}
+
+{#snippet isiAtur()}
+  {@render kepala('Pengaturan')}
+  {#if tiga}
+    <div class="settings-row">
+      <div><strong>Grafik</strong><span>{diturunkan ? 'Mode Tinggi terlalu berat di perangkat ini, jadi dipindah ke Lancar.' : mutu === 'tinggi' ? 'Semua efek nyala. Cocok buat laptop.' : 'Ringan dan mulus. Cocok buat HP.'}</span></div>
+      <div class="segmented mutu" role="group" aria-label="Pilihan grafik">
+        <button type="button" aria-pressed={mutu === 'lancar'} onclick={() => gantiMutu('lancar')}>Lancar</button>
+        <button type="button" aria-pressed={mutu === 'tinggi'} onclick={() => gantiMutu('tinggi')}>Tinggi</button>
+      </div>
+    </div>
+  {/if}
+  <label class="settings-row"><span class="akses__isi"><strong>Suara</strong><span>Sirine, klakson, dan suara jalan.</span></span><input class="switch" type="checkbox" role="switch" checked={suara} onchange={gantiSuara} /></label>
+  <button class="btn btn--outline-secondary btn--block" type="button" onclick={bukaAkses}><Ikon nama="accessibility" />Aksesibilitas</button>
+{/snippet}
+
+<svelte:window onkeydown={(e) => kunci(e, true)} onkeyup={(e) => kunci(e, false)} />
+
+<div class="gim gim--pentas" class:gim--jalan={info.layar === 'PLAYING'}>
+  <div class="gim__kepala">
+    <button class="btn btn--ghost btn--icon btn--sm" type="button" onclick={kembali} aria-label="Kembali ke daftar game"><Ikon nama="arrow-left" /></button>
+    <h1>Simulator Pejabat Konoha</h1>
+    <span class="plat" aria-label="Plat nomor K 1">K 1</span>
+  </div>
+
+  <div class="pentas" class:pentas--datar={!tiga} class:pentas--rapor={raporSiap}>
+    {#key tiga}
+      <canvas bind:this={kanvas} width="240" height="320" aria-label="Area game Simulator Pejabat Konoha"></canvas>
+    {/key}
+    <p class="visually-hidden" role="status">{hud.teks}</p>
+
+    {#if info.layar === 'PLAYING'}
+      <div class="hudk">
+        <button class="hudk__jeda" type="button" onclick={() => game.jeda()} aria-label="Jeda" title="Jeda (Esc)"><Ikon nama="pause" /></button>
+        <div class="hudk__rute" role="progressbar" aria-label="Perjalanan ke Balai Warga" aria-valuemin="0" aria-valuemax="3000" aria-valuenow={hud.jarak}>
+          <i><u style="width: {Math.min(100, hud.jarak / 30)}%"></u></i>
+          <span><b>{hud.jarak.toLocaleString('id-ID')} m</b> dari 3 km</span>
+        </div>
+        {#if tiga}
+          <div class="hudk__meter" class:hudk__meter--bahaya={hud.protes >= 55} role="meter" aria-label="Protes warga" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(hud.protes)}>
+            <span><Ikon nama="megaphone" />Protes warga</span><i><u style="width: {hud.protes}%"></u></i>
+          </div>
+          <div class="hudk__meter hudk__meter--energi" class:hudk__meter--pacu={hud.pacu} role="meter" aria-label="Energi tot tot" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(hud.energi)}>
+            <span><Ikon nama="zap" />Energi tot tot</span><i><u class:habis={hud.energi < 25} style="width: {hud.energi}%"></u></i>
+          </div>
+        {/if}
+      </div>
+      {#if tiga && hud.teks}<p class="pentas__teks" aria-hidden="true">{hud.teks}</p>{/if}
+      <div class="pentas__kendali" role="group" aria-label="Kontrol" oncontextmenu={(e) => e.preventDefault()}>
+        <button class="tuas" type="button" use:tahan={'left'} aria-label="Belok kiri"><Ikon nama="arrow-left" /><span aria-hidden="true">Kiri</span></button>
+        <button class="tuas" type="button" use:tahan={'right'} aria-label="Belok kanan"><Ikon nama="arrow-right" /><span aria-hidden="true">Kanan</span></button>
+        <span class="pentas__sela"></span>
+        <button class="tuas tuas--klakson" type="button" use:tekan aria-label="Klakson tin tin"><Ikon nama="volume-2" /><span aria-hidden="true">Tin tin</span></button>
+        <button class="tuas tuas--sirine" class:tuas--nyala={hud.sirine} type="button" use:tahan={'sirine'} aria-label="Sirine tot tot, tahan" aria-pressed={hud.sirine}><Ikon nama="siren" /><span aria-hidden="true">Tot tot</span></button>
+      </div>
+    {:else if akhir && !raporSiap}
+      <button class="tuas pentas__lewati" type="button" onclick={() => (raporSiap = true)}>Lihat rapor</button>
+    {:else if akhir}
+      <div class="card panel-bola pentas__panel">
+        <h2 class="card__title">{info.layar === 'SAMPAI' ? 'Sampai di Balai Warga!' : 'Dihentikan warga!'}</h2>
+        <p class="rapor__nilai"><b>{info.nilai}</b><span>{predikat}</span></p>
+        <dl class="rapor">
+          <div><dt>Jarak</dt><dd>{info.jarak.toLocaleString('id-ID')} m</dd></div>
+          <div><dt>Salip santun</dt><dd>{info.santun}</dd></div>
+          <div><dt>Senggolan</dt><dd>{info.senggolan}</dd></div>
+          <div><dt>Sirine</dt><dd>{info.sirine} dtk</dd></div>
+        </dl>
+        <p class="card__text">{pesanBijak}</p>
+        <button class="btn btn--primary btn--block" type="button" onclick={main}>Main lagi<span class="tombol-pc">(Enter)</span></button>
+        <div class="rapor__aksi">
+          <Bagikan kelas="btn--secondary btn--block" label="Pamerin nilai" teks={`Aku dapet nilai ${info.nilai} (${predikat}) di Simulator Pejabat Konoha. Kamu bisa jadi pejabat yang lebih bijaksana ga?`} />
+          <button class="btn btn--ghost btn--block" type="button" onclick={keMenu}>Ke menu</button>
+        </div>
+      </div>
+    {:else}
+      <div class="awal" class:awal--jeda={info.layar === 'PAUSED'}>
+        <div class="card awal__panel" class:awal__panel--panduan={panel === 'panduan'}>
+          {#if panel === 'panduan'}
+            {@render isiPanduan()}
+            <button class="btn btn--primary btn--block btn--play" type="button" disabled={!siap} onclick={() => (info.layar === 'PAUSED' ? ((panel = 'utama'), game.jeda()) : main())}><Ikon nama="play" />{info.layar === 'PAUSED' ? 'Lanjut main' : 'Siap, gas!'}</button>
+          {:else if panel === 'atur'}
+            {@render isiAtur()}
+          {:else if info.layar === 'PAUSED'}
+            <h2 class="awal__judul">Jeda dulu</h2>
+            <button class="btn btn--primary btn--block btn--play" type="button" onclick={() => game.jeda()}><Ikon nama="play" />Lanjut<span class="tombol-pc">(Esc)</span></button>
+            <div class="awal__menu">
+              <button type="button" class="btn btn--outline-secondary" onclick={() => (panel = 'panduan')}><Ikon nama="book-open" />Cara main</button>
+              <button type="button" class="btn btn--outline-secondary" onclick={() => (panel = 'atur')}><Ikon nama="settings" />Pengaturan</button>
+            </div>
+            <button class="btn btn--ghost btn--block" type="button" onclick={keMenu}>Udahan, ke menu</button>
+          {:else}
+            <h2 class="awal__judul">Minggir, ada K 1!</h2>
+            <p class="awal__teks">Antar pejabat ke Balai Warga, 3 km lagi. Boleh cepat, tapi yang santun yang nilainya tinggi.</p>
+            <button class="btn btn--primary btn--block btn--play" type="button" disabled={!siap} onclick={main} aria-label="Mulai main" title="Mulai (Enter)"><Ikon nama="play" /></button>
+            <div class="awal__menu">
+              <button type="button" class="btn btn--outline-secondary" onclick={() => (panel = 'panduan')}><Ikon nama="book-open" />Cara main</button>
+              <button type="button" class="btn btn--outline-secondary" onclick={() => (panel = 'atur')}><Ikon nama="settings" />Pengaturan</button>
+            </div>
+            {#if info.rekor}<p class="awal__kecil">Nilai terbaikmu: <b>{info.rekor}</b></p>{/if}
+          {/if}
+        </div>
+      </div>
+    {/if}
+  </div>
+</div>
