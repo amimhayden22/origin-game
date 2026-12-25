@@ -3,7 +3,14 @@ import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 import { SEMBUNYI } from './src/config.js';
-import { RUTE, SITUS, judulPenuh } from './src/lib/rute.js';
+import { RUTE, SITUS, gambarOg, judulPenuh } from './src/lib/rute.js';
+
+// Alamat resmi dan kartu pratinjau untuk WhatsApp, X, Telegram, dan lainnya
+const kepala = (id) => {
+  const alamat = `${SITUS}/${RUTE[id].jalur ? RUTE[id].jalur + '/' : ''}`;
+  const og = { type: 'website', site_name: 'Game Origin', locale: 'id_ID', url: alamat, title: RUTE[id].judul, description: RUTE[id].ket, image: gambarOg(id), 'image:width': 1200, 'image:height': 630, 'image:alt': RUTE[id].judul };
+  return [`<link rel="canonical" href="${alamat}">`, ...Object.entries(og).map(([k, v]) => `<meta property="og:${k}" content="${v}">`), '<meta name="twitter:card" content="summary_large_image">'].join('\n');
+};
 
 // Satu berkas HTML per halaman, dengan judul dan deskripsinya sendiri
 const halamanTerpisah = () => ({
@@ -16,7 +23,7 @@ const halamanTerpisah = () => ({
       const html = asli
         .replace(/<title>.*?<\/title>/, () => `<title>${judulPenuh(id)}</title>`)
         .replace(/(<meta name="description" content=").*?"/, (_, a) => `${a}${ket}"`)
-        .replace('</head>', () => `<link rel="canonical" href="${SITUS}/${jalur ? jalur + '/' : ''}">\n</head>`);
+        .replace('</head>', () => `${kepala(id)}\n</head>`);
       if (jalur) mkdirSync(`dist/${jalur}`, { recursive: true });
       writeFileSync(jalur ? `dist/${jalur}/index.html` : 'dist/index.html', html);
     }
