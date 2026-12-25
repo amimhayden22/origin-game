@@ -1,5 +1,7 @@
 // Sirine dari rekaman (satu putaran mulus), diputar berulang lewat Web Audio selama tombol ditahan.
-function keBuffer(uri) {
+// Di artefak audionya tertanam (data:), di web diunduh dari alamatnya
+async function keBuffer(uri) {
+  if (!uri.startsWith('data:')) { const r = await fetch(uri); if (!r.ok) throw new Error('audio ' + r.status); return r.arrayBuffer(); }
   const b = atob(uri.slice(uri.indexOf(',') + 1)), a = new Uint8Array(b.length);
   for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i);
   return a.buffer;
@@ -12,9 +14,9 @@ export function buatSirine(uri, vol = 0.5) {
     async muat() {
       if (buf || memuat) return memuat;
       const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC || !uri.startsWith('data:')) return;
+      if (!AC) return;
       ctx ||= new AC();
-      memuat = new Promise((ok) => ctx.decodeAudioData(keBuffer(uri), (b) => { buf = b; s.siap = true; ok(); }, () => ok()));
+      memuat = keBuffer(uri).then((d) => new Promise((ok, gagal) => ctx.decodeAudioData(d, ok, gagal))).then((b) => { buf = b; s.siap = true; }).catch(() => { memuat = null; }); // gagal: dicoba lagi nanti
       return memuat;
     },
     sedang() { return !!src; },

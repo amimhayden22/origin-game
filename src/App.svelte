@@ -14,10 +14,9 @@
   import Kaki from './Kaki.svelte';
   import Akses from './Akses.svelte';
   import { bukaAkses } from './lib/akses.svelte.js';
-  import { SEMBUNYI } from './config.js';
+  import { bacaHalaman, pasangJudul, pindahAlamat } from './lib/navigasi.js';
 
-  const baca = () => (['#puzzle', '#menara', '#bola', '#ular', '#gulir', '#angkasa', '#sudoku', '#kriket', '#totot', '#cara', '#privasi', '#syarat'].includes(location.hash) && !SEMBUNYI.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'menu');
-  let halaman = $state(baca());
+  let halaman = $state(bacaHalaman());
 
   const GIM = ['puzzle', 'menara', 'bola', 'ular', 'gulir', 'angkasa', 'totot', 'kriket', 'sudoku'];
   let penuh = $state(false), bungkus = $state(null);
@@ -47,12 +46,15 @@
   function buka(nama) {
     if (penuh) keluarPenuh();
     halaman = nama;
-    try { history.replaceState(null, '', nama === 'menu' ? location.pathname : '#' + nama); } catch {}
+    pindahAlamat(nama);
     scrollTo(0, 0);
   }
+  // tombol kembali dan maju di browser, atau tautan # lama
+  function ikutAlamat() { if (penuh) keluarPenuh(); halaman = bacaHalaman(); scrollTo(0, 0); }
+  $effect(() => pasangJudul(halaman));
 </script>
 
-<svelte:window onhashchange={() => { if (penuh) keluarPenuh(); halaman = baca(); scrollTo(0, 0); }} onkeydown={tombolF} onresize={ukur} />
+<svelte:window onhashchange={ikutAlamat} onpopstate={ikutAlamat} onkeydown={tombolF} onresize={ukur} />
 <svelte:document onfullscreenchange={() => { if (!document.fullscreenElement && penuh) penuh = false; }} />
 
 <a class="skip-link" href="#isi" onclick={(e) => { e.preventDefault(); document.getElementById('isi').focus(); }}>Langsung ke isi</a>
@@ -103,5 +105,5 @@
   </div>
 </main>
 
-<Kaki />
+<Kaki {buka} />
 <Akses />
