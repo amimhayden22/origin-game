@@ -1,4 +1,5 @@
 <script>
+  import Merek from './Merek.svelte';
   import { alamat } from './lib/navigasi.js';
   let { buka } = $props();
   // klik biasa pindah tanpa memuat ulang; Ctrl/Cmd+klik tetap membuka tab baru
@@ -11,7 +12,7 @@
   <div class="container">
     <div class="site-footer__grid">
       <div class="site-footer__brand">
-        <svg class="brand__logo" role="img" aria-label="Origin"><use href="#origin-logo" /></svg>
+        <Merek />
         <p>Game jadul dan game baru. Gratis, langsung main.</p>
       </div>
       <div><h4>Game baru</h4><ul><li>{@render tautan('totot', 'Simulator Pejabat Konoha')}</li><li>{@render tautan('menara', 'Menara Koperasi')}</li></ul></div>
