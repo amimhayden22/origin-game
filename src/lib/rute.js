@@ -14,8 +14,11 @@ export const RUTE = {
   cara: { jalur: 'cara-bermain', judul: 'Cara Bermain', ket: 'Cara main semua game dan pengaturan aksesibilitasnya.' },
   privasi: { jalur: 'kebijakan-privasi', judul: 'Kebijakan Privasi', ket: 'Kebijakan privasi Game Origin.' },
   syarat: { jalur: 'syarat-penggunaan', judul: 'Syarat Penggunaan', ket: 'Syarat penggunaan Game Origin.' },
+  analitik: { jalur: 'analitik', judul: 'Analitik', ket: 'Ringkasan kunjungan Game Origin.' },
 };
 // Gambar saat tautan dibagikan. Halaman tanpa gambar sendiri memakai gambar halaman depan.
 const BERGAMBAR = ['totot', 'menara', 'ular', 'bola', 'gulir', 'angkasa', 'puzzle'];
 export const gambarOg = (id) => `${SITUS}/og/${BERGAMBAR.includes(id) ? RUTE[id].jalur : 'game-origin'}.jpg`;
+// Halaman yang ga dipajang di menu dan diminta ga masuk mesin pencari
+export const TERSEMBUNYI = ['analitik'];
 export const judulPenuh = (id) => (id === 'menu' ? RUTE.menu.judul : `${RUTE[id].judul} | Game Origin`);

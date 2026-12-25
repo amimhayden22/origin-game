@@ -12,13 +12,16 @@
   {#if halaman === 'privasi'}
     <p>Main di sini ga perlu akun. Kami ga minta nama, email, atau data pribadi lainnya.</p>
     <h2>Yang disimpan di HP atau laptopmu</h2>
-    <p>Rekor semua game dan pilihan tema disimpan di browser. Datanya ga dikirim ke mana-mana, dan bakal hilang kalau data situs di browser dihapus.</p>
+    <p>Rekor semua game, pilihan tema, dan pengaturan disimpan di browser. Ada juga tanggal terakhir kamu mampir, biar ga dihitung dua kali. Datanya ga dikirim ke mana-mana, dan bakal hilang kalau data situs di browser dihapus.</p>
     <h2>Tombol bagikan</h2>
     <p>Teks skor atau ajakan baru keluar dari perangkatmu kalau kamu sendiri yang mengirimnya lewat aplikasi pilihanmu.</p>
     <h2>Fotomu</h2>
     <p>Foto dari tombol Fotoku cuma diproses di perangkatmu. Ga diunggah dan ga disimpan.</p>
-    <h2>Pelacakan dan penyedia hosting</h2>
-    <p>Kode game ini ga pakai iklan atau alat analitik. Tapi layanan hosting tempat halaman ini dibuka bisa punya aturan data sendiri.</p>
+    <h2>Hitungan pengunjung</h2>
+    <p>Kami menghitung berapa pengunjung per hari, bulan, dan tahun, sama game mana yang paling sering dibuka. Yang kami lihat cuma jumlahnya, bukan siapa orangnya. Ga ada iklan dan ga ada cookie.</p>
+    <p>Angkanya dititipkan ke layanan penghitung pihak ketiga bernama Abacus. Seperti situs lain yang dihubungi browsermu, layanan itu bisa melihat alamat IP. Kalau browsermu mengaktifkan "Jangan Lacak" atau Global Privacy Control, kunjunganmu ga dihitung.</p>
+    <h2>Penyedia hosting</h2>
+    <p>Web ini ditaruh di GitHub Pages, yang punya aturan data sendiri.</p>
   {:else if halaman === 'syarat'}
     <h2>Penggunaan</h2>
     <p>Game ini gratis, buat hiburan aja. Silakan dimainkan untuk keperluan pribadi.</p>

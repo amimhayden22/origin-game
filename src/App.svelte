@@ -11,10 +11,12 @@
   import Totot from './Totot.svelte';
   import Sudoku from './Sudoku.svelte';
   import Info from './Info.svelte';
+  import Analitik from './Analitik.svelte';
   import Kaki from './Kaki.svelte';
   import Akses from './Akses.svelte';
   import { bukaAkses } from './lib/akses.svelte.js';
   import { bacaHalaman, pasangJudul, pindahAlamat } from './lib/navigasi.js';
+  import { catatHalaman } from './lib/hitung.js';
 
   let halaman = $state(bacaHalaman());
 
@@ -51,7 +53,7 @@
   }
   // tombol kembali dan maju di browser, atau tautan # lama
   function ikutAlamat() { if (penuh) keluarPenuh(); halaman = bacaHalaman(); scrollTo(0, 0); }
-  $effect(() => pasangJudul(halaman));
+  $effect(() => { pasangJudul(halaman); if (halaman !== 'analitik') catatHalaman(halaman, GIM.includes(halaman)); });
 </script>
 
 <svelte:window onhashchange={ikutAlamat} onpopstate={ikutAlamat} onkeydown={tombolF} onresize={ukur} />
@@ -99,6 +101,8 @@
     <Sudoku kembali={() => buka('menu')} />
   {:else if ['cara', 'privasi', 'syarat'].includes(halaman)}
     <Info {halaman} kembali={() => buka('menu')} />
+  {:else if halaman === 'analitik'}
+    <Analitik kembali={() => buka('menu')} />
   {:else}
     <Menu {buka} />
   {/if}
