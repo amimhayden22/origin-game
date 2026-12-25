@@ -331,3 +331,8 @@ html[data-kontras="tinggi"] .lobi__gambar { opacity: .45; } html[data-kontras="t
 .analitik__game i { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: var(--bg-muted); overflow: hidden; }
 .analitik__game u { display: block; height: 100%; border-radius: 4px; background: var(--chart-1); }
 @media (max-width: 30rem) { .analitik__angka { gap: var(--space-xs); } .analitik__angka .panel { padding: var(--space-sm); } }
+
+/* Logo Game Origin */
+.merek { white-space: nowrap; }
+.merek__ikon, .merek__ikon svg { display: block; width: 32px; height: 32px; }
+@media (max-width: 26rem) { .site-header__inner { gap: 0.5rem; } .site-header__inner > .btn { padding-inline: 0; } .site-header .merek { gap: 0.5rem; font-size: 1.05rem; line-height: 0.95; text-align: left; } .site-header .merek__nama { width: min-content; white-space: normal; } }

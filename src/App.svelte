@@ -12,6 +12,7 @@
   import Sudoku from './Sudoku.svelte';
   import Info from './Info.svelte';
   import Analitik from './Analitik.svelte';
+  import Merek from './Merek.svelte';
   import Kaki from './Kaki.svelte';
   import Akses from './Akses.svelte';
   import { bukaAkses } from './lib/akses.svelte.js';
@@ -62,8 +63,8 @@
 <a class="skip-link" href="#isi" onclick={(e) => { e.preventDefault(); document.getElementById('isi').focus(); }}>Langsung ke isi</a>
 <header class="site-header site-header--static">
   <div class="container site-header__inner">
-    <button class="btn btn--ghost btn--sm" type="button" onclick={() => buka('menu')} aria-label="Ke menu game">
-      <svg class="brand__logo" role="img" aria-label="Origin"><use href="#origin-logo" /></svg>
+    <button class="btn btn--ghost btn--sm" type="button" onclick={() => buka('menu')} aria-label="Game Origin, ke daftar game">
+      <Merek />
     </button>
     <div class="site-header__actions">
       <button class="btn btn--outline-secondary btn--sm tombol-akses" type="button" onclick={bukaAkses} aria-label="Aksesibilitas"><Ikon nama="accessibility" /><span>Aksesibilitas</span></button>
