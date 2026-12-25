@@ -30,3 +30,7 @@ Di `src/config.js`:
 
 - `TAUTAN_GIM`: alamat game kalau sudah online, dipakai tombol bagikan.
 - `SEMBUNYI`: game yang disembunyikan dulu. Sekarang Kriket dan Sudoku Mini.
+
+## Deploy
+
+Setiap merge ke `main` otomatis di-build dan dikirim ke GitHub Pages lewat `.github/workflows/deploy.yml`. Bisa juga dijalankan manual dari tab Actions. Sekali saja di awal: Settings, Pages, lalu pilih Source **GitHub Actions**.
