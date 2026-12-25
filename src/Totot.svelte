@@ -5,7 +5,7 @@
   import Bagikan from './Bagikan.svelte';
   import { buatTotot } from './lib/totot.js';
   import { bantu } from './lib/tempo.js';
-  import { bukaAkses } from './lib/akses.svelte.js';
+  import { akses, bukaAkses } from './lib/akses.svelte.js';
 
   let { kembali, penuhkan } = $props();
   let kanvas = $state(), game;
@@ -44,7 +44,7 @@
 
   const arahKunci = { ArrowLeft: 'left', a: 'left', 4: 'left', ArrowRight: 'right', d: 'right', 6: 'right' };
   function kunci(e, tekan) {
-    if (!game || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!game || dlg?.open || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     const l = game.state.screen, arah = arahKunci[k];
     if (arah) { if (l === 'PLAYING') { e.preventDefault(); game.input[arah] = tekan; } else if (!tekan) game.input[arah] = false; return; }
@@ -53,7 +53,7 @@
     if (k === 'Escape') return game.jeda();
     if (l === 'PLAYING' && (k === 'k' || k === ' ')) { e.preventDefault(); return game.klakson(); }
     if (e.target.closest?.('button,a,summary,input')) return;
-    if (k === 'Enter') { e.preventDefault(); if (l === 'PAUSED') game.jeda(); else if (l !== 'PLAYING' && !akhir) main(); else if (akhir) { if (raporSiap) game.mulai(); else raporSiap = true; } }
+    if (k === 'Enter') { e.preventDefault(); if (l === 'PAUSED') game.jeda(); else if (l !== 'PLAYING' && !akhir) mulaiMain(); else if (akhir) { if (raporSiap) game.mulai(); else raporSiap = true; } }
   }
   const tahan = buatTahan(() => game?.input);
   function tekan(node) { cegahTahan(node); node.addEventListener('pointerdown', (e) => { e.preventDefault(); game?.klakson(); }); }
@@ -65,6 +65,15 @@
     : info.layar === 'SAMPAI' ? 'Jabatan itu amanah. Sampai tujuan tanpa merugikan orang lain, itu baru hebat.'
     : 'Jabatan itu amanah, bukan jalan pintas.');
   function main() { panel = 'utama'; penuhkan?.(); game.mulai(); }
+  // PC dan laptop: tunjukkan tombol keyboard dulu sebelum jalan, sampai pemain minta ga usah lagi
+  let dlg = $state(), jangan = $state(false);
+  const pakaiPapan = matchMedia('(hover: hover) and (pointer: fine)');
+  const sudahTahu = () => { try { return localStorage.getItem('tombolPejabat') === 'tahu'; } catch { return false; } };
+  function mulaiMain() { if (pakaiPapan.matches && !sudahTahu()) { jangan = false; dlg.showModal(); } else main(); }
+  function berangkat() {
+    if (jangan) try { localStorage.setItem('tombolPejabat', 'tahu'); } catch { /* tidak apa-apa */ }
+    dlg.close(); main();
+  }
   function keMenu() { panel = 'utama'; game.menu(); }
   function gantiSuara() { suara = !suara; game?.suara(suara); }
 </script>
@@ -182,7 +191,7 @@
           {:else}
             <h2 class="awal__judul">Minggir, ada K 1!</h2>
             <p class="awal__teks">Antar pejabat ke Balai Warga, 3 km lagi. Boleh cepat, tapi yang santun yang nilainya tinggi.</p>
-            <button class="btn btn--primary btn--block btn--play" type="button" disabled={!siap} onclick={main} aria-label="Mulai main" title="Mulai (Enter)"><Ikon nama="play" /></button>
+            <button class="btn btn--primary btn--block btn--play" type="button" disabled={!siap} onclick={mulaiMain} aria-label="Mulai main" title="Mulai (Enter)"><Ikon nama="play" /></button>
             <div class="awal__menu">
               <button type="button" class="btn btn--outline-secondary" onclick={() => (panel = 'panduan')}><Ikon nama="book-open" />Cara main</button>
               <button type="button" class="btn btn--outline-secondary" onclick={() => (panel = 'atur')}><Ikon nama="settings" />Pengaturan</button>
@@ -194,3 +203,27 @@
     {/if}
   </div>
 </div>
+
+<!-- tombol yang ditekan di modal ini jangan sampai ikut mengendalikan game atau layar penuh -->
+<dialog class="dialog dialog--md" bind:this={dlg} aria-labelledby="tombol-judul" onclick={(e) => e.target === dlg && dlg.close()} onkeydown={(e) => { if (e.key === 'Enter' && e.repeat) e.preventDefault(); e.stopPropagation(); }}>
+  <div class="dialog__form">
+    <div class="dialog__header">
+      <h2 id="tombol-judul">Nyetirnya pakai keyboard</h2>
+      <button class="close-btn" type="button" onclick={() => dlg.close()} aria-label="Tutup"><Ikon nama="x" /></button>
+    </div>
+    <div class="dialog__scroll">
+      <dl class="tombol-main">
+        <div><dt><kbd><Ikon nama="arrow-left" /><span class="visually-hidden">Panah kiri</span></kbd><kbd><Ikon nama="arrow-right" /><span class="visually-hidden">Panah kanan</span></kbd></dt><dd><strong>Belok</strong><span>Tahan buat pindah lajur. Bisa juga <b>A</b> dan <b>D</b>.</span></dd></div>
+        <div><dt><kbd>S</kbd></dt><dd><strong>Tot tot</strong><span>{akses.sekali ? 'Tekan sekali nyala, tekan lagi mati.' : 'Tahan, semua minggir.'} Awas, warga bisa kesal.</span></dd></div>
+        <div><dt><kbd>K</kbd></dt><dd><strong>Tin tin</strong><span>Klakson sekali. Bisa juga <b>Spasi</b>.</span></dd></div>
+        <div><dt><kbd>Esc</kbd></dt><dd><strong>Jeda</strong><span>Tekan lagi buat lanjut.</span></dd></div>
+        <div><dt><kbd>F</kbd></dt><dd><strong>Layar penuh</strong><span>Tekan lagi buat balik.</span></dd></div>
+      </dl>
+    </div>
+    <div class="dialog__footer tombol-kaki">
+      <label class="choice"><input class="check" type="checkbox" bind:checked={jangan} />Ga usah tampil lagi</label>
+      <!-- svelte-ignore a11y_autofocus -->
+      <button class="btn btn--primary btn--play" type="button" autofocus onclick={berangkat}><Ikon nama="play" />Gas!<span class="tombol-pc">(Enter)</span></button>
+    </div>
+  </div>
+</dialog>

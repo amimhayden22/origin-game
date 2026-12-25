@@ -36,6 +36,10 @@ Di `src/config.js`:
 - `TAUTAN_GIM`: alamat game kalau sudah online, dipakai tombol bagikan.
 - `SEMBUNYI`: game yang disembunyikan dulu. Sekarang Kriket dan Sudoku Mini.
 
+## Hitungan pengunjung
+
+`src/lib/hitung.js` menghitung pengunjung per hari, bulan, dan tahun, serta game yang dibuka. Angkanya dititipkan ke [Abacus](https://v2.jasoncameron.dev/abacus/) karena GitHub Pages ga bisa menyimpan data. Hitungan cuma jalan di domain aslinya, jadi server lokal ga ikut menambah angka.
+
 ## Deploy
 
 Setiap merge ke `main` otomatis di-build dan dikirim ke GitHub Pages lewat `.github/workflows/deploy.yml`. Bisa juga dijalankan manual dari tab Actions. Sekali saja di awal: Settings, Pages, lalu pilih Source **GitHub Actions**.
