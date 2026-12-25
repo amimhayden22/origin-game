@@ -10,7 +10,8 @@ Kumpulan game jadul dan game baru yang langsung main di browser, dibuat dengan V
 ```bash
 npm install
 npm run dev       # server lokal
-npm run build     # hasilnya satu berkas: dist/index.html
+npm run build     # hasil web di dist/, satu halaman per game
+npm run build:artefak # satu berkas utuh di dist-artefak/, untuk artefak claude.ai
 npm run preview   # lihat hasil build
 ```
 
@@ -23,6 +24,10 @@ npm run preview   # lihat hasil build
 | `src/assets/` | Gambar, tekstur, dan audio |
 | `src/origin/` | Berkas Origin Design System |
 | `.claude/skills/impeccable/` | Skill Impeccable (lisensinya ada di folder itu) |
+
+## Alamat halaman
+
+Tiap game punya halaman sendiri, contohnya `/simulator-pejabat-konoha/`. Alamat, judul, dan deskripsinya diatur di `src/lib/rute.js`. Tautan lama seperti `/#totot` otomatis diarahkan ke alamat barunya.
 
 ## Pengaturan
 
