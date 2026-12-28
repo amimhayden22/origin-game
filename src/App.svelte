@@ -63,7 +63,7 @@
 <a class="skip-link" href="#isi" onclick={(e) => { e.preventDefault(); document.getElementById('isi').focus(); }}>Langsung ke isi</a>
 <header class="site-header site-header--static">
   <div class="container site-header__inner">
-    <button class="btn btn--ghost btn--sm" type="button" onclick={() => buka('menu')} aria-label="Game Origin, ke daftar game">
+    <button class="btn btn--ghost btn--sm" type="button" onclick={() => buka('menu')} aria-label="Origin Game, ke daftar game">
       <Merek />
     </button>
     <div class="site-header__actions">

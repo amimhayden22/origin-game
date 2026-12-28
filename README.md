@@ -13,6 +13,8 @@ npm run dev       # server lokal
 npm run build     # hasil web di dist/, satu halaman per game
 npm run build:artefak # satu berkas utuh di dist-artefak/, untuk artefak claude.ai
 npm run preview   # lihat hasil build
+npm run aset      # pratinjau tiap aset 3D simulator
+npm run cek:aset  # periksa aset 3D simulator
 ```
 
 ## Isi folder
@@ -21,7 +23,8 @@ npm run preview   # lihat hasil build
 |---|---|
 | `src/*.svelte` | Halaman dan tampilan tiap game |
 | `src/lib/` | Aturan main dan mesin gambar |
-| `src/assets/` | Gambar, tekstur, dan audio |
+| `src/simulator/aset/` | Semua aset Simulator Pejabat Konoha, satu file per aset. Panduan mengubahnya ada di [README-nya](src/simulator/aset/README.md) |
+| `src/assets/` | Gambar untuk halaman depan dan Menara Koperasi |
 | `src/origin/` | Berkas Origin Design System |
 | `.claude/skills/impeccable/` | Skill Impeccable (lisensinya ada di folder itu) |
 

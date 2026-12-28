@@ -2,8 +2,7 @@ import { bantu } from './tempo.js';
 import { buatSuaraHujan } from './hujan.js';
 import { buatBunyi } from './bunyi.js';
 import { buatSirine } from './sirine.js';
-import sirineUri from '../assets/audio/sirine-totot.wav';
-import latarUri from '../assets/audio/latar-sirine.wav';
+import { SUARA } from '../simulator/aset/suara/daftar.js';
 
 // Simulator Pejabat Konoha: mobil pejabat plat K 1 dikawal patwal. Sirine bikin kendaraan menepi.
 // `panggung` (opsional) = penggambar 3D dari totot3d.js; tanpa itu pakai gambar 2D.
@@ -12,8 +11,8 @@ export function buatTotot(canvas, ui = {}, panggung = null) {
   const W = 240, H = 320, HUD = 16, JALAN0 = 36, JALAN1 = 204, LAJUR = (JALAN1 - JALAN0) / 3;
   const pusat = (l) => JALAN0 + LAJUR * (l + 0.5);
   const bunyi = buatBunyi();
-  const sirine = buatSirine(sirineUri);
-  const latar = buatSirine(latarUri, 0.16); // suara latar: sirine patwal di kejauhan
+  const sirine = buatSirine(SUARA.sirine);
+  const latar = buatSirine(SUARA.latar, 0.16); // suara latar: sirine patwal di kejauhan
   let sirineBunyi = false, vLatar = 0.16;
   const JAUH = panggung ? 1500 : 90, LEWAT = panggung ? 430 : H + 80; // jarak muncul, batas lewat
   const input = { left: false, right: false, sirine: false };

@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "vite build",
     "build:artefak": "vite build --mode artefak",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "aset": "vite --open /aset.html",
+    "cek:aset": "node skrip/cek-aset.mjs"
   },
   "devDependencies": {
     "@fontsource/league-spartan": "^5.3.1",

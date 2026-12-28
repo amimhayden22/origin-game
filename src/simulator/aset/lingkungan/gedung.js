@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-// Gedung untuk panggung Simulator Pejabat Konoha. Semua ukuran dalam meter (1 lantai = 3,5 m).
+// ASET: gedung kota di kiri dan kanan jalan. Semua ukuran dalam meter (1 lantai = 3,5 m).
 // Satu potongan jalan = satu geometri gabungan + satu bahan, jadi cuma 1 draw call untuk semua gedungnya.
 // Jendela, ruangan di balik kaca, dan noda dinding digambar di shader, tanpa file tekstur.
 const LANTAI = 3.5;
@@ -221,7 +221,7 @@ const FRAG_ISI = `#include <map_fragment>
 
 function bahanFasad(uMalam, noda) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 });
-  const ganti = (s, a, b) => { if (!s.includes(a)) console.warn('gedung3d: bagian shader tidak ketemu:', a); return s.replace(a, b); };
+  const ganti = (s, a, b) => { if (!s.includes(a)) console.warn('gedung: bagian shader tidak ketemu:', a); return s.replace(a, b); };
   m.onBeforeCompile = (s) => {
     s.uniforms.uMalam = uMalam; s.uniforms.uNoda = { value: noda };
     s.vertexShader = ganti(ganti(s.vertexShader, '#include <common>', VERT_ATAS), '#include <begin_vertex>', '#include <begin_vertex>\n  vU = aUv; vI = aInfo; vNo = mat3(modelMatrix) * normal; vP = (modelMatrix * vec4(position, 1.0)).xyz;');
