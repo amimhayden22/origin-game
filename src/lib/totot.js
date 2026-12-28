@@ -211,7 +211,7 @@ export function buatTotot(canvas, ui = {}, panggung = null) {
   // Pejabat muncul dari atap mobil dan menyapa warga: protesnya turun. Tapi jangan keseringan. Tiap dada menaikkan `rawan`
   // (turun lagi pelan-pelan), dan makin rawan makin besar peluang ada asasin di trotoar yang melempar atau menembak pakai pistol air.
   // Selagi berdiri di atap, menekan tombol dada sekali lagi berarti nunduk.
-  const LAMA_DADA = 150, NAIK_RAWAN = 45, TURUN_RAWAN = NAIK_RAWAN / (22 * 60), AMAN = 25; // sekitar 22 detik sampai aman lagi
+  const LAMA_DADA = 190, NAIK_RAWAN = 45, TURUN_RAWAN = NAIK_RAWAN / (22 * 60), AMAN = 25; // sekitar 22 detik sampai aman lagi
   const BIDIK = 60, SENJATA = { telur: { terbang: 34, lengkung: 1.7, kena: 'Kena telur!' }, tomat: { terbang: 34, lengkung: 1.7, kena: 'Kena tomat!' }, sandal: { terbang: 32, lengkung: 1.3, kena: 'Kena sandal!' }, air: { terbang: 20, lengkung: 0.15, kena: 'Basah kuyup!' } };
   const BALAS = ['Dadaaah, Pak!', 'Eh, disapa Bapak!', 'Sehat terus, Pak!', 'Halo, Pak!'], BOSAN = ['Dada mulu, Pak!', 'Kerja, Pak, jangan dada terus!', 'Lah, dada lagi?'], KAGET = { telur: 'Aduh, jas saya!', tomat: 'Aduh, jas saya!', sandal: 'Sandal siapa ini?', air: 'Waduh, basah semua!' };
   const atap = { x: 120, y: 218, jenis: 'atap' }; // tempat balon ucapan pejabat di atap mobil
@@ -235,7 +235,7 @@ export function buatTotot(canvas, ui = {}, panggung = null) {
     pesan('Ada yang ngincer, nunduk!'); s.teksT = BIDIK + w.terbang; for (const o of [0, 0.14]) bunyi.nada(988, 0.07, o, 0.07);
   }
   function kenaLempar(a) {
-    s.kena++; s.noda = a.jenis; s.dada = 46; s.larang = 480; s.energi = Math.max(0, s.energi - 25); s.kec *= 0.5; s.benturan = 1;
+    s.kena++; s.noda = a.jenis; s.dada = 64; s.larang = 480; s.energi = Math.max(0, s.energi - 25); s.kec *= 0.5; s.benturan = 1;
     pesan(SENJATA[a.jenis].kena); bunyi.nada(150, 0.12, 0, 0.13, 'triangle'); bunyi.nada(88, 0.22, 0.06, 0.12, 'triangle');
     s.celoteh = [...s.celoteh.filter((c) => c.k !== a).slice(-1), { k: atap, teks: KAGET[a.jenis], siapa: 'pejabat', t: 120 }];
   }
@@ -261,7 +261,7 @@ export function buatTotot(canvas, ui = {}, panggung = null) {
     urusAsasin(kec); atap.x = s.x; if (s.larang > 0) s.larang--; if (s.screen !== 'PLAYING') return;
     if (s.dada <= 0) { s.rawan = Math.max(0, s.rawan - TURUN_RAWAN); return; }
     s.dada--; const t = LAMA_DADA - s.dada, tenangkan = !s.noda && !(input.sirine && s.energi > 0); // dada sambil tot tot atau belepotan ga ada gunanya
-    if (tenangkan) s.protes = Math.max(0, s.protes - (segar ? 0.085 : 0.025));
+    if (tenangkan) s.protes = Math.max(0, s.protes - (segar ? 0.067 : 0.02));
     if (tenangkan && t === 45 && !s.asasin) sambut(); if (tenangkan && segar && t === 75) s.sapa++;
     if (asasinT && t >= asasinT && !s.noda) { asasinT = 0; datangkanAsasin(); }
   }
