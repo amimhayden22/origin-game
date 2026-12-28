@@ -68,7 +68,7 @@ export function cangkang({ uk: [W, H, L], r, peta, bahan, xs = [], ys = [], zs =
   return { geo, titik, tempel };
 }
 
-// Bodi + kabin + roda. o berisi ukuran dan profil; k adalah Rakit dari totot3d.js.
+// Bodi + kabin + roda. o berisi ukuran dan profil; k adalah Rakit dari alat.js.
 export function mobilHalus(k, o) {
   const { L, W, T, roda: [zd, zb], R = 0.34, atas, bawah = [[-L / 2, 0.3], [-L / 2 + 0.4, 0.23], [L / 2 - 0.4, 0.23], [L / 2, 0.32]], lebarZ = [[-1, 0.93], [-0.6, 0.985], [0, 1], [0.6, 0.99], [1, 0.95]], lebarY = [[0, 0.93], [0.25, 0.985], [0.5, 1], [0.78, 0.985], [1, 0.95]], busur = [0.2, 0.13], condong = [0.12, 0.05], mahkota = 0.04, sudut = [0.17, 0.11, 0.3], rinci = false, kabin, jari = 5, atapKaca = false, pilarB = [0.04] } = o;
   const p = L / 2, fA = kurva(atas), fB = kurva(bawah), fZ = kurva(lebarZ), fY = kurva(lebarY), RA = R + 0.065, H = 0.72;
