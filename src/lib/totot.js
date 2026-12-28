@@ -17,7 +17,7 @@ export function buatTotot(canvas, ui = {}, panggung = null) {
   let sirineBunyi = false, vLatar = 0.16;
   const JAUH = panggung ? 1500 : 90, LEWAT = panggung ? 430 : H + 80; // jarak muncul, batas lewat
   const input = { left: false, right: false, sirine: false };
-  const s = { screen: 'MENU', tick: 0, gulir: 0, x: pusat(1), energi: 100, klakson: 0, kilat: 0, teks: '', teksT: 0, jarak: 0, kec: 1.4, pacu: 0, benturan: 0, protes: 0, senggolan: 0, santun: 0, sirineDetik: 0, nilai: 0, rekor: 0, akhirT: 0, alfa: 1, isi: [], celoteh: [], lalu: [] };
+  const s = { screen: 'MENU', tick: 0, gulir: 0, x: pusat(1), energi: 100, klakson: 0, kilat: 0, teks: '', teksT: 0, jarak: 0, kec: 1.4, pacu: 0, benturan: 0, protes: 0, senggolan: 0, santun: 0, sirineDetik: 0, nilai: 0, rekor: 0, akhirT: 0, alfa: 1, isi: [], celoteh: [], lalu: [], dada: 0, rawan: 0, sapa: 0, kena: 0, hindar: 0, larang: 0, noda: '', asasin: null };
 
   const JENIS = {
     mobil: { w: 24, h: 40, warna: ['#3f7fd0', '#c24e5b', '#4fae83', '#d9d9e6'] },
@@ -42,7 +42,7 @@ export function buatTotot(canvas, ui = {}, panggung = null) {
   let setirT = -999, salahT = 0, peringatan = 0, sabarT = 0;
   function tambahProtes(n) { if (s.screen !== 'PLAYING') return; s.protes = Math.min(100, s.protes + n); salahT = s.tick; }
   // nilai rapor: menyalip dengan santun menambah, menyenggol dan kebanyakan sirine mengurangi
-  const hitungNilai = () => Math.max(0, Math.min(100, Math.round(40 + s.santun * 2 - s.senggolan * 7 - s.sirineDetik * 1.3)));
+  const hitungNilai = () => Math.max(0, Math.min(100, Math.round(40 + s.santun * 2 + Math.min(10, s.sapa * 2 + s.hindar) - s.senggolan * 7 - s.sirineDetik * 1.3 - s.kena * 5)));
   let naskah = [];
   function urusNaskah() {
     if (s.screen !== 'GAMEOVER' && s.screen !== 'SAMPAI') return;
@@ -52,7 +52,7 @@ export function buatTotot(canvas, ui = {}, panggung = null) {
   function selesai(layar) {
     s.nilai = hitungNilai(); if (layar === 'GAMEOVER') s.nilai = Math.min(s.nilai, 40);
     if (s.nilai > s.rekor) { s.rekor = s.nilai; try { localStorage.setItem(KUNCI, String(s.nilai)); } catch {} }
-    s.screen = layar; s.isi = []; s.teksT = 0;
+    s.screen = layar; s.isi = []; s.teksT = 0; s.dada = 0; s.asasin = null;
     // percakapan warga dan pejabat; [detik ke-, siapa, teks, geser x, geser depan]
     const tot = s.sirineDetik * 1.3 >= s.senggolan * 7;
     s.celoteh = []; s.akhirT = 0;
@@ -74,7 +74,7 @@ export function buatTotot(canvas, ui = {}, panggung = null) {
     }
     if (s.protes >= 100) selesai('GAMEOVER'); else if (s.jarak >= TUJUAN) selesai('SAMPAI');
   }
-  function pesan(t) { s.teks = t; s.teksT = 80; }
+  function pesan(t) { if (s.asasin && !s.asasin.sudah && s.dada > 0 && s.asasin.t > 0) return; s.teks = t; s.teksT = 80; } // peringatan "nunduk" jangan sampai tertimpa pesan lain
 
   // Lalu lintas versi 3D. Belum ada tabrakan, jadi kendaraan memberi ruang ke iring-iringan.
   // Tiap kendaraan memilih sisi SEKALI lalu bertahan di situ sampai terlewati; kalau dipilih ulang tiap frame, mobilnya bergetar.
@@ -207,6 +207,65 @@ export function buatTotot(canvas, ui = {}, panggung = null) {
     s.isi = s.isi.filter((p) => !p.diambil && p.y < H + 130);
   }
 
+  // ===== Dada dada =====
+  // Pejabat muncul dari atap mobil dan menyapa warga: protesnya turun. Tapi jangan keseringan. Tiap dada menaikkan `rawan`
+  // (turun lagi pelan-pelan), dan makin rawan makin besar peluang ada asasin di trotoar yang melempar atau menembak pakai pistol air.
+  // Selagi berdiri di atap, menekan tombol dada sekali lagi berarti nunduk.
+  const LAMA_DADA = 190, NAIK_RAWAN = 45, TURUN_RAWAN = NAIK_RAWAN / (22 * 60), AMAN = 25; // sekitar 22 detik sampai aman lagi
+  const BIDIK = 60, SENJATA = { telur: { terbang: 34, lengkung: 1.7, kena: 'Kena telur!' }, tomat: { terbang: 34, lengkung: 1.7, kena: 'Kena tomat!' }, sandal: { terbang: 32, lengkung: 1.3, kena: 'Kena sandal!' }, air: { terbang: 20, lengkung: 0.15, kena: 'Basah kuyup!' } };
+  const BALAS = ['Dadaaah, Pak!', 'Eh, disapa Bapak!', 'Sehat terus, Pak!', 'Halo, Pak!'], BOSAN = ['Dada mulu, Pak!', 'Kerja, Pak, jangan dada terus!', 'Lah, dada lagi?'], KAGET = { telur: 'Aduh, jas saya!', tomat: 'Aduh, jas saya!', sandal: 'Sandal siapa ini?', air: 'Waduh, basah semua!' };
+  const atap = { x: 120, y: 218, jenis: 'atap' }; // tempat balon ucapan pejabat di atap mobil
+  let asasinT = 0, sudahDada = 0, segar = true;
+  function mulaiDada() {
+    segar = s.rawan < AMAN; const peluang = sudahDada === 0 ? 0 : segar ? 0.08 : s.rawan < 60 ? 0.6 : 0.95;
+    sudahDada++; s.dada = LAMA_DADA; s.noda = ''; s.rawan = Math.min(100, s.rawan + NAIK_RAWAN);
+    asasinT = !s.asasin && Math.random() < peluang ? 12 + ((Math.random() * 20) | 0) : 0;
+    pesan(input.sirine ? 'Dada kok sambil tot tot?' : 'Dada dada!'); [523, 659, 784].forEach((f, i) => bunyi.nada(f, 0.1, i * 0.08, 0.05, 'triangle'));
+  }
+  function nunduk() { s.dada = 0; bunyi.nada(330, 0.08, 0, 0.05, 'triangle'); bunyi.nada(220, 0.1, 0.07, 0.05, 'triangle'); }
+  function sambut() { // yang membalas: kendaraan terdekat di depan
+    const k = s.lalu.filter((l) => l.y > -140 && l.y < 205 && !s.celoteh.some((c) => c.k === l)).sort((a, b) => b.y - a.y)[0]; if (!k) return;
+    const daftar = segar ? BALAS : BOSAN; s.celoteh = [...s.celoteh.slice(-1), { k, teks: daftar[(Math.random() * daftar.length) | 0], t: 110, baik: segar }];
+  }
+  function datangkanAsasin() {
+    const nama = Object.keys(SENJATA), jenis = nama[(Math.random() * nama.length) | 0], w = SENJATA[jenis], sisi = Math.random() < 0.5 ? -1 : 1;
+    // jaraknya diatur supaya saat lemparannya sampai, dia masih sekitar 15 meter di depan mobil
+    const a = s.asasin = { jenis, jenisBalon: 'asasin', sisi, x: panggung ? 120 + sisi * 134 : sisi < 0 ? 14 : 226, y: 218 - 150 - s.kec * (BIDIK + w.terbang), fase: 'incar', t: 0, p: 0, terbang: w.terbang, lengkung: w.lengkung };
+    s.celoteh = [{ k: a, teks: 'Awas!', siapa: 'awas', t: BIDIK }];
+    pesan('Ada yang ngincer, nunduk!'); s.teksT = BIDIK + w.terbang; for (const o of [0, 0.14]) bunyi.nada(988, 0.07, o, 0.07);
+  }
+  function kenaLempar(a) {
+    s.kena++; s.noda = a.jenis; s.dada = 64; s.larang = 480; s.energi = Math.max(0, s.energi - 25); s.kec *= 0.5; s.benturan = 1;
+    pesan(SENJATA[a.jenis].kena); bunyi.nada(150, 0.12, 0, 0.13, 'triangle'); bunyi.nada(88, 0.22, 0.06, 0.12, 'triangle');
+    s.celoteh = [...s.celoteh.filter((c) => c.k !== a).slice(-1), { k: atap, teks: KAGET[a.jenis], siapa: 'pejabat', t: 120 }];
+  }
+  function urusAsasin(kec) {
+    const a = s.asasin; if (!a) return;
+    a.xl = a.x; a.yl = a.y; a.t++; a.y += kec;
+    if (a.fase === 'incar' && a.t >= BIDIK) {
+      a.fase = 'lempar'; a.t = 0; a.dari = { x: a.x - a.sisi * 6, y: a.y }; bunyi.nada(a.jenis === 'air' ? 1400 : 520, 0.12, 0, 0.05, 'sawtooth');
+      s.celoteh = [...s.celoteh.filter((c) => c.k !== a).slice(-1), { k: a, teks: a.jenis === 'air' ? 'Mandi dulu, Pak!' : 'Rasain nih, Pak!', siapa: 'asasin', t: 100 }];
+    }
+    if (a.dari) { // yang dilempar atau disemprotkan. p: 0 = lepas dari tangan, 1 = sampai di pejabat, lebih dari 1 = lewat
+      a.p += 1 / a.terbang;
+      if (a.p >= 1 && !a.sudah) {
+        a.sudah = true; a.fase = 'kabur';
+        if (s.dada > 0) { kenaLempar(a); a.dari = null; } else { s.hindar++; pesan('Fiuh, meleset!'); [660, 880].forEach((f, i) => bunyi.nada(f, 0.09, i * 0.08, 0.05, 'triangle')); }
+      }
+      if (a.p > 1.9) a.dari = null;
+    }
+    if (a.fase === 'kabur') a.x += a.sisi * 1.5;
+    if (a.y > 330 || (a.fase === 'kabur' && !a.dari && Math.abs(a.x - 120) > 330)) s.asasin = null;
+  }
+  function urusDada(kec) {
+    urusAsasin(kec); atap.x = s.x; if (s.larang > 0) s.larang--; if (s.screen !== 'PLAYING') return;
+    if (s.dada <= 0) { s.rawan = Math.max(0, s.rawan - TURUN_RAWAN); return; }
+    s.dada--; const t = LAMA_DADA - s.dada, tenangkan = !s.noda && !(input.sirine && s.energi > 0); // dada sambil tot tot atau belepotan ga ada gunanya
+    if (tenangkan) s.protes = Math.max(0, s.protes - (segar ? 0.067 : 0.02));
+    if (tenangkan && t === 45 && !s.asasin) sambut(); if (tenangkan && segar && t === 75) s.sapa++;
+    if (asasinT && t >= asasinT && !s.noda) { asasinT = 0; datangkanAsasin(); }
+  }
+
   // muncul lagi di ujung jalan, di lajur yang kosong
   function munculLagi(k) {
     const paling = Math.min(-JAUH, ...s.lalu.map((l) => l.y - 110)); k.y = paling - Math.random() * 60; k.lajur = (Math.random() * 3) | 0;
@@ -231,7 +290,7 @@ export function buatTotot(canvas, ui = {}, panggung = null) {
     s.x = Math.max(pusat(0) - 6, Math.min(pusat(2) + 6, s.x + (input.right - input.left) * 2.6));
     if (input.left !== input.right) setirT = s.tick;
     if (panggung) gerakIring();
-    urusPetir(kec); if (panggung && s.screen === 'PLAYING') urusHujan(); if (s.pacu > 0) s.pacu--;
+    urusDada(kec); urusPetir(kec); if (panggung && s.screen === 'PLAYING') urusHujan(); if (s.pacu > 0) s.pacu--;
     for (const c of s.celoteh) c.t--; s.celoteh = s.celoteh.filter((c) => c.t > 0 && c.k.y < 420);
     // sirine: pakai energi, bunyi tot tot
     if (input.sirine && s.energi > 0 && s.screen === 'PLAYING') {
@@ -292,6 +351,7 @@ export function buatTotot(canvas, ui = {}, panggung = null) {
     kotakR(x - 13, y - 22, 3, 2, '#ffe9a6'); kotakR(x + 13, y - 22, 3, 2, '#ffe9a6');
   }
 
+  const WARNA_NODA = { telur: '#ffe28a', tomat: '#e0302f', sandal: '#3da5ff', air: '#8fd6ff' };
   function lukis() {
     ctx.fillStyle = '#47a05b'; ctx.fillRect(0, 0, W, H);
     for (let i = -1; i < 9; i++) { const y = ((i * 40 + s.gulir * 0.6) % 360) - 40; ctx.fillStyle = '#42985a'; ctx.fillRect(0, y, JALAN0 - 8, 20); ctx.fillRect(JALAN1 + 8, y, W - JALAN1 - 8, 20); }
@@ -306,6 +366,8 @@ export function buatTotot(canvas, ui = {}, panggung = null) {
     patwal(s.x - 22, yv - 56 + goyang); patwal(s.x + 22, yv - 70 + goyang);
     mobilVip(s.x, yv);
     mobilPolisi(s.x - 2, yv + 58);
+    if (s.dada > 0) { const l = Math.sin(s.tick * 0.35) * 4; kotakR(s.x, yv - 4, 12, 7, '#1d2540'); kotakR(s.x, yv - 6, 7, 7, '#d8a47f'); kotakR(s.x, yv - 9, 7, 3, '#0c0e16'); kotakR(s.x + 9 + l / 2, yv - 12, 3, 9, '#1d2540'); kotakR(s.x + 9 + l, yv - 17, 4, 4, '#d8a47f'); if (s.noda) kotakR(s.x, yv - 4, 9, 5, WARNA_NODA[s.noda]); }
+    if (s.asasin) { const a = s.asasin; kotakR(a.x, a.y, 11, 13, '#4a3a6b'); kotakR(a.x, a.y - 8, 8, 7, '#2b2140'); kotakR(a.x, a.y - 7, 8, 3, '#ef476f'); if (a.dari) { const q = a.p, x = a.dari.x + (s.x - a.dari.x) * q, y = a.dari.y + (yv - 6 - a.dari.y) * q; kotakR(x, y, 7, 7, WARNA_NODA[a.jenis]); } }
     // sirine menyala: cahaya samping
     if (input.sirine && s.energi > 0 && s.screen === 'PLAYING') {
       const m = Math.floor(s.tick / 8) % 2 === 0; ctx.fillStyle = m ? 'rgba(255,77,94,.16)' : 'rgba(77,141,255,.16)'; ctx.fillRect(0, HUD, W, H - HUD);
@@ -324,9 +386,9 @@ export function buatTotot(canvas, ui = {}, panggung = null) {
   function urusHujan() { const h = s.jarak > hujanDari && s.jarak < hujanSampai; if (h === !!s.hujan) return; s.hujan = h; if (h) suaraHujan.nyala(); else suaraHujan.mati(); pesan(h ? 'Waduh, hujan!' : 'Hujannya reda'); }
 
   let hudT = 0;
-  function kabarHud(t) { if (!ui.hud || t - hudT < 80) return; hudT = t; ui.hud({ jarak: Math.floor(s.jarak), energi: s.energi, laju: Math.round(s.kec * 21.6), teks: s.teksT > 0 ? s.teks : '', sirine: input.sirine && s.energi > 0, pacu: s.pacu > 0, protes: s.protes }); }
+  function kabarHud(t) { if (!ui.hud || t - hudT < 80) return; hudT = t; ui.hud({ jarak: Math.floor(s.jarak), energi: s.energi, laju: Math.round(s.kec * 21.6), teks: s.teksT > 0 ? s.teks : '', sirine: input.sirine && s.energi > 0, pacu: s.pacu > 0, protes: s.protes, dada: s.dada > 0 && !s.noda, incar: !!s.asasin && !s.asasin.sudah && s.dada > 0, rawan: s.rawan, larang: s.larang > 0 }); }
   let raf = 0, lalu = 0, sisaW = 0, terakhir = '';
-  function kabari() { if (s.screen === terakhir) return; terakhir = s.screen; sirine.mati(); latar.mati(); if (s.screen === 'PLAYING' && s.hujan) suaraHujan.nyala(); else suaraHujan.mati(); sirineBunyi = false; input.left = input.right = input.sirine = false; ui.layar?.({ layar: s.screen, jarak: Math.floor(s.jarak), nilai: s.nilai, rekor: s.rekor, santun: s.santun, senggolan: s.senggolan, sirine: Math.round(s.sirineDetik) }); }
+  function kabari() { if (s.screen === terakhir) return; terakhir = s.screen; sirine.mati(); latar.mati(); if (s.screen === 'PLAYING' && s.hujan) suaraHujan.nyala(); else suaraHujan.mati(); sirineBunyi = false; input.left = input.right = input.sirine = false; ui.layar?.({ layar: s.screen, jarak: Math.floor(s.jarak), nilai: s.nilai, rekor: s.rekor, santun: s.santun, senggolan: s.senggolan, sirine: Math.round(s.sirineDetik), sapa: s.sapa, kena: s.kena }); }
   function putar(t) {
     const dt = t - (lalu || t); sisaW += Math.min(100, dt) * bantu.tempo; lalu = t;
     for (; sisaW >= 1000 / 60; sisaW -= 1000 / 60) if (s.screen !== 'PAUSED') langkah();
@@ -338,10 +400,11 @@ export function buatTotot(canvas, ui = {}, panggung = null) {
   if (ctx || panggung) raf = requestAnimationFrame(putar);
   return {
     state: s, input, langkah,
-    mulai() { bunyi.nada(880, 0.05); sirine.muat(); latar.muat(); jadwalHujan(); if (s.screen !== 'MENU') { s.x = K1.x = KAWAL.x = pusat(1); P0.x = s.x - 26; P1.x = s.x + 26; isiLalu(); } s.energi = 100; s.jarak = 0; s.pacu = 0; s.protes = s.senggolan = s.santun = s.sirineDetik = 0; peringatan = sabarT = 0; setirT = -999; salahT = s.tick; s.lalu.forEach((k) => { k.lolos = k.y > 200; k.kotor = k.diusir = k.memberi = false; k.antre = k.minggir = 0; }); s.isi = []; s.celoteh = []; protesLalu = ''; petirLagi = 260; s.screen = 'PLAYING'; pesan('Gas, K 1!'); kabari(); },
+    mulai() { bunyi.nada(880, 0.05); sirine.muat(); latar.muat(); jadwalHujan(); if (s.screen !== 'MENU') { s.x = K1.x = KAWAL.x = pusat(1); P0.x = s.x - 26; P1.x = s.x + 26; isiLalu(); } s.energi = 100; s.jarak = 0; s.pacu = 0; s.protes = s.senggolan = s.santun = s.sirineDetik = 0; s.dada = s.rawan = s.sapa = s.kena = s.hindar = s.larang = 0; s.noda = ''; s.asasin = null; sudahDada = asasinT = 0; peringatan = sabarT = 0; setirT = -999; salahT = s.tick; s.lalu.forEach((k) => { k.lolos = k.y > 200; k.kotor = k.diusir = k.memberi = false; k.antre = k.minggir = 0; }); s.isi = []; s.celoteh = []; protesLalu = ''; petirLagi = 260; s.screen = 'PLAYING'; pesan('Gas, K 1!'); kabari(); },
     jeda() { if (s.screen === 'PLAYING') s.screen = 'PAUSED'; else if (s.screen === 'PAUSED') s.screen = 'PLAYING'; kabari(); },
-    menu() { s.hujan = false; s.celoteh = []; s.jarak = 0; s.screen = 'MENU'; kabari(); },
+    menu() { s.hujan = false; s.celoteh = []; s.dada = 0; s.asasin = null; s.jarak = 0; s.screen = 'MENU'; kabari(); },
     klakson() { if (s.screen !== 'PLAYING' || s.klakson > 0) return; s.klakson = 40; tambahProtes(2.5); bunyi.nada(430, 0.11, 0, 0.07); bunyi.nada(430, 0.16, 0.15, 0.07); pesan('Tin tin!'); },
+    dada() { if (s.screen !== 'PLAYING') return; if (s.dada > 0) return s.noda ? undefined : nunduk(); if (s.larang > 0) return pesan('Sebentar, bersih-bersih dulu'); mulaiDada(); },
     suara(v) { bunyi.aktif = v; sirine.aktif = v; latar.aktif = v; suaraHujan.aktif = v; if (!v) { sirine.mati(); latar.mati(); suaraHujan.mati(); } else if (s.screen === 'PLAYING' && s.hujan) suaraHujan.nyala(); },
     siapkanSuara() { sirine.muat(); },
     hancur() { cancelAnimationFrame(raf); bunyi.tutup(); sirine.tutup(); latar.tutup(); suaraHujan.tutup(); panggung?.hancur(); },

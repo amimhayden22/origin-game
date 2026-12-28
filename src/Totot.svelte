@@ -11,7 +11,7 @@
   let kanvas = $state(), game;
   let tiga = $state(true), siap = $state(false);
   let info = $state({ layar: 'MENU' });
-  let hud = $state({ jarak: 0, energi: 100, laju: 0, teks: '', sirine: false, pacu: false, protes: 0 });
+  let hud = $state({ jarak: 0, energi: 100, laju: 0, teks: '', sirine: false, pacu: false, protes: 0, dada: false, incar: false, rawan: 0, larang: false });
   let suara = $state(true), panel = $state('utama');
   // pilihan grafik: HP mulai dari Lancar, laptop dari Tinggi; pilihan terakhir diingat
   const simpanan = (() => { try { return localStorage.getItem('mutuPejabat'); } catch { return null; } })();
@@ -52,15 +52,19 @@
     if (!tekan) return;
     if (k === 'Escape') return game.jeda();
     if (l === 'PLAYING' && (k === 'k' || k === ' ')) { e.preventDefault(); return game.klakson(); }
+    if (l === 'PLAYING' && (k === 'w' || k === 'ArrowDown' || k === '2')) { e.preventDefault(); if (!e.repeat) game.dada(); return; }
     if (e.target.closest?.('button,a,summary,input')) return;
     if (k === 'Enter') { e.preventDefault(); if (l === 'PAUSED') game.jeda(); else if (l !== 'PLAYING' && !akhir) mulaiMain(); else if (akhir) { if (raporSiap) game.mulai(); else raporSiap = true; } }
   }
   const tahan = buatTahan(() => game?.input);
-  function tekan(node) { cegahTahan(node); node.addEventListener('pointerdown', (e) => { e.preventDefault(); game?.klakson(); }); }
+  function tekan(node, aksi) { // sekali tekan; pembaca layar dan Enter mengirim "click" tanpa sentuhan
+    cegahTahan(node); node.addEventListener('pointerdown', (e) => { e.preventDefault(); game?.[aksi](); }); node.addEventListener('click', (e) => { if (e.detail === 0) game?.[aksi](); });
+  }
   // rapor di akhir permainan
   const predikat = $derived(info.nilai >= 85 ? 'Pejabat Teladan' : info.nilai >= 65 ? 'Pejabat Bijaksana' : info.nilai >= 40 ? 'Lumayan, Masih Bisa Lebih Baik' : 'Perlu Banyak Belajar');
   const pesanBijak = $derived(
     info.sirine > 12 && info.sirine * 1.3 >= info.senggolan * 7 ? 'Sirine itu buat keadaan darurat, bukan biar cepat sampai rapat.'
+    : info.kena > 1 ? 'Dekat sama warga itu bagus, tapi jangan kebanyakan gaya. Yang ditunggu warga itu kerjanya.'
     : info.senggolan > 3 ? 'Jalan ini milik bersama. Pejabat yang baik ikut antre, sama seperti warganya.'
     : info.layar === 'SAMPAI' ? 'Jabatan itu amanah. Sampai tujuan tanpa merugikan orang lain, itu baru hebat.'
     : 'Jabatan itu amanah, bukan jalan pintas.');
@@ -68,10 +72,10 @@
   // PC dan laptop: tunjukkan tombol keyboard dulu sebelum jalan, sampai pemain minta ga usah lagi
   let dlg = $state(), jangan = $state(false);
   const pakaiPapan = matchMedia('(hover: hover) and (pointer: fine)');
-  const sudahTahu = () => { try { return localStorage.getItem('tombolPejabat') === 'tahu'; } catch { return false; } };
+  const sudahTahu = () => { try { return localStorage.getItem('tombolPejabat') === 'tahu-1.1'; } catch { return false; } };
   function mulaiMain() { if (pakaiPapan.matches && !sudahTahu()) { jangan = false; dlg.showModal(); } else main(); }
   function berangkat() {
-    if (jangan) try { localStorage.setItem('tombolPejabat', 'tahu'); } catch { /* tidak apa-apa */ }
+    if (jangan) try { localStorage.setItem('tombolPejabat', 'tahu-1.1'); } catch { /* tidak apa-apa */ }
     dlg.close(); main();
   }
   function keMenu() { panel = 'utama'; game.menu(); }
@@ -92,11 +96,12 @@
     <li><span class="panduan__ikon"><Ikon nama="arrow-left" /><Ikon nama="arrow-right" /></span><div><strong>Kiri dan kanan</strong><p>Tahan buat pindah lajur. Cari celah, jangan nyenggol.</p></div></li>
     <li><span class="panduan__ikon"><Ikon nama="volume-2" /></span><div><strong>Tin tin</strong><p>Klakson sekali buat kendaraan yang dekat.</p></div></li>
     <li><span class="panduan__ikon panduan__ikon--sirine"><Ikon nama="siren" /></span><div><strong>Tot tot</strong><p>Tahan, semua minggir. Tapi energinya berkurang dan warga makin kesal.</p></div></li>
+    <li><span class="panduan__ikon"><Ikon nama="hand" /></span><div><strong>Dada</strong><p>Pejabat nyapa dari atap, warga jadi adem. Jangan keseringan, nanti ada asasin yang nimpuk. Tekan lagi buat nunduk.</p></div></li>
     <li><span class="panduan__ikon panduan__ikon--petir"><Ikon nama="zap" /></span><div><strong>Petir kuning</strong><p>Ambil di jalan, energi pulih lebih cepat.</p></div></li>
     <li><span class="panduan__ikon"><Ikon nama="megaphone" /></span><div><strong>Protes warga</strong><p>Kalau penuh, kamu dihentikan. Nyetir santun bikin reda lagi.</p></div></li>
     <li><span class="panduan__ikon"><Ikon nama="map-pin" /></span><div><strong>Balai Warga</strong><p>Tujuannya 3 km. Sampai sana kamu dapat rapor.</p></div></li>
   </ul>
-  <p class="awal__kecil awal__papan">Keyboard: panah buat belok, <kbd>S</kbd> buat tot tot, <kbd>K</kbd> buat tin tin, <kbd>Esc</kbd> buat jeda, <kbd>F</kbd> buat layar penuh.</p>
+  <p class="awal__kecil awal__papan">Keyboard: panah buat belok, <kbd>S</kbd> buat tot tot, <kbd>K</kbd> buat tin tin, <kbd>W</kbd> buat dada dan nunduk, <kbd>Esc</kbd> buat jeda, <kbd>F</kbd> buat layar penuh.</p>
 {/snippet}
 
 {#snippet isiAtur()}
@@ -150,7 +155,10 @@
         <button class="tuas" type="button" use:tahan={'left'} aria-label="Belok kiri"><Ikon nama="arrow-left" /><span aria-hidden="true">Kiri</span></button>
         <button class="tuas" type="button" use:tahan={'right'} aria-label="Belok kanan"><Ikon nama="arrow-right" /><span aria-hidden="true">Kanan</span></button>
         <span class="pentas__sela"></span>
-        <button class="tuas tuas--klakson" type="button" use:tekan aria-label="Klakson tin tin"><Ikon nama="volume-2" /><span aria-hidden="true">Tin tin</span></button>
+        <div class="pentas__tumpuk">
+          <button class="tuas tuas--dada" class:tuas--incar={hud.incar} class:tuas--bersih={hud.larang && !hud.dada} type="button" style="--rawan: {(hud.rawan / 100).toFixed(2)}" use:tekan={'dada'} aria-label={hud.dada ? 'Nunduk' : `Dada ke warga, ${hud.larang ? 'tunggu sebentar' : hud.rawan >= 25 ? 'lagi rawan' : 'aman'}`}><Ikon nama={hud.dada ? 'arrow-down' : 'hand'} /><span aria-hidden="true">{hud.dada ? 'Nunduk' : 'Dada'}</span></button>
+          <button class="tuas tuas--klakson" type="button" use:tekan={'klakson'} aria-label="Klakson tin tin"><Ikon nama="volume-2" /><span aria-hidden="true">Tin tin</span></button>
+        </div>
         <button class="tuas tuas--sirine" class:tuas--nyala={hud.sirine} type="button" use:tahan={'sirine'} aria-label="Sirine tot tot, tahan" aria-pressed={hud.sirine}><Ikon nama="siren" /><span aria-hidden="true">Tot tot</span></button>
       </div>
     {:else if akhir && !raporSiap}
@@ -164,6 +172,8 @@
           <div><dt>Salip santun</dt><dd>{info.santun}</dd></div>
           <div><dt>Senggolan</dt><dd>{info.senggolan}</dd></div>
           <div><dt>Sirine</dt><dd>{info.sirine} dtk</dd></div>
+          <div><dt>Dada</dt><dd>{info.sapa}</dd></div>
+          <div><dt>Kena timpuk</dt><dd>{info.kena}</dd></div>
         </dl>
         <p class="card__text">{pesanBijak}</p>
         <button class="btn btn--primary btn--block" type="button" onclick={main}>Main lagi<span class="tombol-pc">(Enter)</span></button>
@@ -196,6 +206,7 @@
               <button type="button" class="btn btn--outline-secondary" onclick={() => (panel = 'panduan')}><Ikon nama="book-open" />Cara main</button>
               <button type="button" class="btn btn--outline-secondary" onclick={() => (panel = 'atur')}><Ikon nama="settings" />Pengaturan</button>
             </div>
+            <p class="awal__kecil"><b>Baru di v1.1:</b> bisa dada dari atap mobil!</p>
             {#if info.rekor}<p class="awal__kecil">Nilai terbaikmu: <b>{info.rekor}</b></p>{/if}
           {/if}
         </div>
@@ -216,6 +227,7 @@
         <div><dt><kbd><Ikon nama="arrow-left" /><span class="visually-hidden">Panah kiri</span></kbd><kbd><Ikon nama="arrow-right" /><span class="visually-hidden">Panah kanan</span></kbd></dt><dd><strong>Belok</strong><span>Tahan buat pindah lajur. Bisa juga <b>A</b> dan <b>D</b>.</span></dd></div>
         <div><dt><kbd>S</kbd></dt><dd><strong>Tot tot</strong><span>{akses.sekali ? 'Tekan sekali nyala, tekan lagi mati.' : 'Tahan, semua minggir.'} Awas, warga bisa kesal.</span></dd></div>
         <div><dt><kbd>K</kbd></dt><dd><strong>Tin tin</strong><span>Klakson sekali. Bisa juga <b>Spasi</b>.</span></dd></div>
+        <div><dt><kbd>W</kbd></dt><dd><strong>Dada</strong><span>Nyapa warga dari atap. Tekan lagi buat nunduk. Jangan keseringan!</span></dd></div>
         <div><dt><kbd>Esc</kbd></dt><dd><strong>Jeda</strong><span>Tekan lagi buat lanjut.</span></dd></div>
         <div><dt><kbd>F</kbd></dt><dd><strong>Layar penuh</strong><span>Tekan lagi buat balik.</span></dd></div>
       </dl>

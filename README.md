@@ -43,3 +43,12 @@ Di `src/config.js`:
 ## Deploy
 
 Setiap merge ke `main` otomatis di-build dan dikirim ke GitHub Pages lewat `.github/workflows/deploy.yml`. Bisa juga dijalankan manual dari tab Actions. Sekali saja di awal: Settings, Pages, lalu pilih Source **GitHub Actions**.
+
+## Riwayat versi
+
+**1.1.0** (Desember 2026), Simulator Pejabat Konoha:
+
+- Tombol **Dada** (keyboard: `W` atau panah bawah). Pejabat muncul dari atap K 1 dan menyapa warga, protesnya turun.
+- Jangan keseringan. Tiap dada menaikkan rasa rawan, dan makin rawan makin besar peluang ada asasin di trotoar yang melempar telur, tomat, sandal, atau menembak pakai pistol air. Tekan tombolnya sekali lagi buat nunduk.
+- Rapor mencatat jumlah dada dan berapa kali kena timpuk.
+- Tombol bawah ga kepotong lagi di HP yang direbahkan.
