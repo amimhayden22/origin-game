@@ -184,6 +184,8 @@ html { scroll-padding-top: var(--space-sm); }
 .awal__teks { margin: 0; color: var(--text-muted); }
 .awal__menu { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-xs); }
 .awal__menu .btn { padding-inline: 10px; }
+.awal__gagal { display: grid; gap: var(--space-xs); }
+.awal__kecil .btn--link { display: inline; vertical-align: baseline; }
 .awal__kecil { margin: 0; font-size: var(--fs-sm); color: var(--text-muted); }
 .awal__kepala { display: flex; align-items: center; gap: var(--space-xs); }
 .awal__kepala h2 { font-size: var(--fs-lg); }
