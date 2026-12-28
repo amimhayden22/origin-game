@@ -102,8 +102,16 @@ export class Rakit {
 }
 
 // Gambar tekstur dimuat dulu sebelum panggung dibuat, supaya jalan tidak sempat tampil hitam
+// Satu gambar yang gagal karena sinyal dicoba lagi, bukan menggagalkan seluruh mode 3D.
+async function muatGambar(n, u, kali = 4) {
+  for (let k = 1; ; k++) {
+    const i = new Image();
+    try { await new Promise((ya, gagal) => { i.onload = ya; i.onerror = () => gagal(new Error('tekstur ' + n)); i.src = u; }); return i; }
+    catch (e) { if (k >= kali) throw e; await new Promise((o) => setTimeout(o, 500 * k)); }
+  }
+}
 export async function muatTekstur() {
-  const hasil = {}; await Promise.all(Object.entries(TEKSTUR).map(async ([n, u]) => { const i = new Image(); await new Promise((ya, gagal) => { i.onload = ya; i.onerror = () => gagal(new Error('tekstur ' + n)); i.src = u; }); hasil[n] = i; })); return hasil;
+  const hasil = {}; await Promise.all(Object.entries(TEKSTUR).map(async ([n, u]) => { hasil[n] = await muatGambar(n, u); })); return hasil;
 }
 
 // citra = hasil muatTekstur(), anisotropi = batas dari kartu grafis, mutu = 'lancar' atau 'tinggi'

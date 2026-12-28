@@ -397,15 +397,18 @@ export function buatTotot(canvas, ui = {}, panggung = null) {
   }
   if (ctx) lukis();
   if (ctx || panggung) raf = requestAnimationFrame(putar);
+  // pindah aplikasi atau tab: jeda dan diam, supaya sirine tidak terus bunyi di belakang
+  function pergi() { if ((document.hidden || this === window) && s.screen === 'PLAYING') { s.screen = 'PAUSED'; kabari(); } }
+  document.addEventListener('visibilitychange', pergi); window.addEventListener('pagehide', pergi);
   return {
     state: s, input, langkah,
     mulai() { bunyi.nada(880, 0.05); sirine.muat(); latar.muat(); jadwalHujan(); if (s.screen !== 'MENU') { s.x = K1.x = KAWAL.x = pusat(1); P0.x = s.x - 26; P1.x = s.x + 26; isiLalu(); } s.energi = 100; s.jarak = 0; s.pacu = 0; s.protes = s.senggolan = s.santun = s.sirineDetik = 0; s.dada = s.rawan = s.sapa = s.kena = s.hindar = s.larang = 0; s.noda = ''; s.asasin = null; sudahDada = asasinT = 0; peringatan = sabarT = 0; setirT = -999; salahT = s.tick; s.lalu.forEach((k) => { k.lolos = k.y > 200; k.kotor = k.diusir = k.memberi = false; k.antre = k.minggir = 0; }); s.isi = []; s.celoteh = []; protesLalu = ''; petirLagi = 260; s.screen = 'PLAYING'; pesan('Gas, K 1!'); kabari(); },
-    jeda() { if (s.screen === 'PLAYING') s.screen = 'PAUSED'; else if (s.screen === 'PAUSED') s.screen = 'PLAYING'; kabari(); },
+    jeda() { if (s.screen === 'PLAYING') s.screen = 'PAUSED'; else if (s.screen === 'PAUSED') { s.screen = 'PLAYING'; sirine.bangun(); latar.bangun(); suaraHujan.bangun(); } kabari(); },
     menu() { s.hujan = false; s.celoteh = []; s.dada = 0; s.asasin = null; s.jarak = 0; s.screen = 'MENU'; kabari(); },
     klakson() { if (s.screen !== 'PLAYING' || s.klakson > 0) return; s.klakson = 40; tambahProtes(2.5); bunyi.nada(430, 0.11, 0, 0.07); bunyi.nada(430, 0.16, 0.15, 0.07); pesan('Tin tin!'); },
     dada() { if (s.screen !== 'PLAYING') return; if (s.dada > 0) return s.noda ? undefined : nunduk(); if (s.larang > 0) return pesan('Sebentar, bersih-bersih dulu'); mulaiDada(); },
     suara(v) { bunyi.aktif = v; sirine.aktif = v; latar.aktif = v; suaraHujan.aktif = v; if (!v) { sirine.mati(); latar.mati(); suaraHujan.mati(); } else if (s.screen === 'PLAYING' && s.hujan) suaraHujan.nyala(); },
     siapkanSuara() { sirine.muat(); },
-    hancur() { cancelAnimationFrame(raf); bunyi.tutup(); sirine.tutup(); latar.tutup(); suaraHujan.tutup(); panggung?.hancur(); },
+    hancur() { cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', pergi); window.removeEventListener('pagehide', pergi); bunyi.tutup(); sirine.tutup(); latar.tutup(); suaraHujan.tutup(); panggung?.hancur(); },
   };
 }

@@ -27,13 +27,15 @@ export function buatSirine(uri, vol = 0.5) {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return false;
         ctx ||= new AC();
-        if (ctx.state === 'suspended') ctx.resume();
+        if (ctx.state !== 'running') ctx.resume();
         if (!buf) { s.muat(); return false; }
         gain = ctx.createGain(); gain.gain.setValueAtTime(0.0001, ctx.currentTime); gain.gain.exponentialRampToValueAtTime(vol, ctx.currentTime + 0.06);
         src = ctx.createBufferSource(); src.buffer = buf; src.loop = true; src.connect(gain); gain.connect(ctx.destination); src.start();
         return true;
       } catch { return false; }
     },
+    // sepulang dari aplikasi lain, iPhone menahan suara sampai ada sentuhan
+    bangun() { if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); },
     mati() {
       if (!src) return;
       const g = gain, sc = src; src = null; gain = null;

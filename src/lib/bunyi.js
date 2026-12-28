@@ -9,7 +9,7 @@ export function buatBunyi() {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return;
         ctx ||= new AC();
-        if (ctx.state === 'suspended') ctx.resume();
+        if (ctx.state !== 'running') ctx.resume();
         const n = ctx.currentTime + o, os = ctx.createOscillator(), g = ctx.createGain();
         os.type = tipe; os.frequency.setValueAtTime(f, n);
         g.gain.setValueAtTime(v, n); g.gain.exponentialRampToValueAtTime(0.001, n + d);

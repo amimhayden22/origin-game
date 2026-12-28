@@ -32,7 +32,7 @@ export function buatPanggung(canvas, { gambar: citra, mutu = 'lancar', saatTurun
   adegan.add(langit);
 
   // pantulan cat mobil & kaca gedung: ruang kecil berisi langit yang sama, dipotret ulang sedikit demi sedikit saat hari makin gelap
-  const pm = new THREE.PMREMGenerator(r), ruang = new THREE.Scene(), panelR = [];
+  let pm = new THREE.PMREMGenerator(r); const ruang = new THREE.Scene(), panelR = [];
   ruang.add(new THREE.Mesh(new THREE.SphereGeometry(50, 24, 16), buatBahanLangit(alat, nilaiLangit, false)));
   for (const [w, h, d, x, y, z, c, k] of [[8, 0.5, 30, 0, 18, 0, '#b8ccff', 4.5], [0.5, 8, 24, -22, 8, 0, '#9db4ff', 2.4], [0.5, 8, 24, 22, 8, 0, '#ffa97a', 3.2]]) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial()); m.position.set(x, y, z); ruang.add(m); panelR.push({ m, senja: new THREE.Color(c).multiplyScalar(k), malam: new THREE.Color(y > 12 ? '#8fa6e0' : '#ffc890').multiplyScalar(k * (y > 12 ? 0.1 : 0.4)) });
@@ -528,9 +528,14 @@ export function buatPanggung(canvas, { gambar: citra, mutu = 'lancar', saatTurun
     } else r.render(adegan, kam);
     gambarBalon(s);
   }
+  // HP bisa mencabut kartu grafis saat aplikasinya ditinggal. three.js memulihkan bentuk dan tekstur sendiri,
+  // tapi potret pantulan cahaya ikut hilang; tanpa dipotret ulang semuanya jadi gelap.
+  function pulihkan() { pm = new THREE.PMREMGenerator(r); siapkanPantulan(aturHari); sisiC = mC = 0; r.shadowMap.needsUpdate = true; }
+  canvas.addEventListener('webglcontextrestored', pulihkan);
   return {
     gambar, mutu: aturMutu,
     hancur() {
+      canvas.removeEventListener('webglcontextrestored', pulihkan);
       lensa?.hancur(); cermin?.hancur(); jalanB.un.uData.value.dispose();
       adegan.traverse((n) => {
         n.geometry?.dispose();

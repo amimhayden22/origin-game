@@ -4,6 +4,7 @@
   import Ikon from './Ikon.svelte';
   import Bagikan from './Bagikan.svelte';
   import { buatTotot } from './lib/totot.js';
+  import { bisa3d, muat3d, segarkan } from './lib/muat3d.js';
   import { bantu } from './lib/tempo.js';
   import { akses, bukaAkses } from './lib/akses.svelte.js';
 
@@ -22,25 +23,30 @@
   const akhir = $derived(info.layar === 'GAMEOVER' || info.layar === 'SAMPAI');
   $effect(() => { raporSiap = false; if (!akhir) return; const t = setTimeout(() => (raporSiap = true), info.layar === 'SAMPAI' ? 10000 : 12000); return () => clearTimeout(t); });
 
-  onMount(() => {
-    let batal = false;
-    (async () => {
-      const ui = { layar: (x) => (info = x), hud: (x) => (hud = x) };
-      let panggung = null;
-      try {
-        await Promise.race([document.fonts?.load('700 40px "League Spartan"'), new Promise((o) => setTimeout(o, 800))]);
-        const m = await import('./lib/totot3d.js'), gambar = await m.muatTekstur();
-        if (batal) return;
-        panggung = panggung3d = m.buatPanggung(kanvas, { gambar, mutu, saatTurun: () => { mutu = 'lancar'; diturunkan = true; } });
-      } catch (e) { // WebGL ga ada: balik ke gambar 2D di kanvas baru
-        console.info('Mode 2D dipakai:', e?.message);
-        tiga = false; await tick();
-      }
-      if (batal) return;
-      game = buatTotot(kanvas, ui, panggung); game.suara(suara); siap = true;
-    })();
-    return () => { batal = true; game?.hancur(); };
-  });
+  // gagal: '' = aman, 'muat' = file 3D ga sampai, 'webgl' = browser ga bisa 3D, 'pilih' = pemain memilih 2D
+  let gagal = $state(''), lama = $state(false), putaran = $state(0), giliran = 0;
+  async function siapkan(paksa = false) {
+    const ini = ++giliran, usang = () => ini !== giliran;
+    game?.hancur(); game = null; panggung3d = null; siap = false; lama = false; info = { layar: 'MENU' };
+    if (gagal !== 'pilih') gagal = bisa3d() ? '' : 'webgl';
+    tiga = !gagal; putaran++; await tick();
+    const ui = { layar: (x) => (info = x), hud: (x) => (hud = x) }, sabar = setTimeout(() => { if (!usang()) lama = true; }, 8000);
+    let panggung = null;
+    if (tiga) try {
+      await Promise.race([document.fonts?.load('700 40px "League Spartan"'), new Promise((o) => setTimeout(o, 800))]);
+      const { m, gambar } = await muat3d();
+      if (usang()) return;
+      panggung = panggung3d = m.buatPanggung(kanvas, { gambar, mutu, saatTurun: () => { mutu = 'lancar'; diturunkan = true; } });
+    } catch (e) {
+      console.info('Mode 3D gagal dimuat:', e?.message);
+      if (usang() || await segarkan(paksa) || usang()) return; // halaman sedang dimuat ulang, atau sudah ditinggal
+      gagal = 'muat'; return;
+    } finally { clearTimeout(sabar); }
+    game = buatTotot(kanvas, ui, panggung); game.suara(suara); siap = true;
+  }
+  function main2d() { gagal = 'pilih'; siapkan(); }
+  function main3d() { gagal = ''; siapkan(true); }
+  onMount(() => { siapkan(); return () => { giliran++; game?.hancur(); }; });
 
   const arahKunci = { ArrowLeft: 'left', a: 'left', 4: 'left', ArrowRight: 'right', d: 'right', 6: 'right' };
   function kunci(e, tekan) {
@@ -119,7 +125,7 @@
   <button class="btn btn--outline-secondary btn--block" type="button" onclick={bukaAkses}><Ikon nama="accessibility" />Aksesibilitas</button>
 {/snippet}
 
-<svelte:window onkeydown={(e) => kunci(e, true)} onkeyup={(e) => kunci(e, false)} />
+<svelte:window onkeydown={(e) => kunci(e, true)} onkeyup={(e) => kunci(e, false)} ononline={() => gagal === 'muat' && main3d()} />
 
 <div class="gim gim--pentas" class:gim--jalan={info.layar === 'PLAYING'}>
   <div class="gim__kepala">
@@ -129,7 +135,7 @@
   </div>
 
   <div class="pentas" class:pentas--datar={!tiga} class:pentas--rapor={raporSiap}>
-    {#key tiga}
+    {#key putaran}
       <canvas bind:this={kanvas} width="240" height="320" aria-label="Area game Simulator Pejabat Konoha"></canvas>
     {/key}
     <p class="visually-hidden" role="status">{hud.teks}</p>
@@ -198,15 +204,28 @@
               <button type="button" class="btn btn--outline-secondary" onclick={() => (panel = 'atur')}><Ikon nama="settings" />Pengaturan</button>
             </div>
             <button class="btn btn--ghost btn--block" type="button" onclick={keMenu}>Udahan, ke menu</button>
+          {:else if gagal === 'muat'}
+            <div class="awal__gagal" role="alert">
+              <h2 class="awal__judul">Jalannya gagal dimuat</h2>
+              <p class="awal__teks">Kayaknya sinyalmu lagi putus-putus. Cek koneksinya, terus coba lagi.</p>
+            </div>
+            <button class="btn btn--primary btn--block" type="button" onclick={main3d}><Ikon nama="refresh" />Coba lagi</button>
+            <button class="btn btn--ghost btn--block" type="button" onclick={main2d}>Main versi 2D dulu</button>
           {:else}
             <h2 class="awal__judul">Minggir, ada K 1!</h2>
             <p class="awal__teks">Antar pejabat ke Balai Warga, 3 km lagi. Boleh cepat, tapi yang santun yang nilainya tinggi.</p>
-            <button class="btn btn--primary btn--block btn--play" type="button" disabled={!siap} onclick={mulaiMain} aria-label="Mulai main" title="Mulai (Enter)"><Ikon nama="play" /></button>
+            <button class="btn btn--primary btn--block btn--play" type="button" disabled={!siap} onclick={mulaiMain} aria-label={siap ? 'Mulai main' : undefined} title="Mulai (Enter)">{#if siap}<Ikon nama="play" />{:else}<span class="spinner spinner--sm" aria-hidden="true"></span>{lama ? 'Sinyalnya lemot, sabar ya' : 'Memuat game'}{/if}</button>
             <div class="awal__menu">
               <button type="button" class="btn btn--outline-secondary" onclick={() => (panel = 'panduan')}><Ikon nama="book-open" />Cara main</button>
               <button type="button" class="btn btn--outline-secondary" onclick={() => (panel = 'atur')}><Ikon nama="settings" />Pengaturan</button>
             </div>
-            <p class="awal__kecil"><b>Baru di v1.1:</b> bisa dada dari atap mobil!</p>
+            {#if gagal === 'webgl'}
+              <p class="awal__kecil"><b>Kamu dapet versi 2D.</b> Browser ini ga bisa nampilin 3D. Coba buka di Chrome atau Safari terbaru.</p>
+            {:else if gagal === 'pilih'}
+              <p class="awal__kecil">Ini versi 2D. <button class="btn btn--link btn--sm" type="button" onclick={main3d}>Coba yang 3D lagi</button></p>
+            {:else}
+              <p class="awal__kecil"><b>Baru di v1.1:</b> bisa dada dari atap mobil!</p>
+            {/if}
             {#if info.rekor}<p class="awal__kecil">Nilai terbaikmu: <b>{info.rekor}</b></p>{/if}
           {/if}
         </div>
