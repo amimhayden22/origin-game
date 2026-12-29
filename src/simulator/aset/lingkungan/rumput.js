@@ -1,5 +1,6 @@
 // ASET: rumput di belakang trotoar, tempat pohon berdiri. Teksturnya aset/tekstur/rumput.webp.
-// Wajib dikembalikan: { geo, bahan }. geo sudah berisi sisi kiri dan kanan, sepanjang satu potongan jalan (UKURAN.POTONG = 60 m), dan harus menyambung
+// Wajib dikembalikan: { geo, bahan, geoJauh }. geoJauh = tanahnya saja tanpa helai, untuk bagian yang jauh.
+// geo sudah berisi sisi kiri dan kanan, sepanjang satu potongan jalan (UKURAN.POTONG = 60 m), dan harus menyambung
 // rapi di ujung-ujungnya. Mesin game mengulangnya sepanjang jalan.
 import * as THREE from 'three';
 import { lajur } from './bagian/lajur.js';
@@ -16,5 +17,6 @@ export default function rumput(alat) {
     }
     const g = new THREE.BufferGeometry(); for (const [n, d, k] of [['position', P, 3], ['normal', N, 3], ['uv', U, 2], ['color', C, 3]]) g.setAttribute(n, new THREE.Float32BufferAttribute(d, k)); g.setIndex(I); return mergeGeometries([tanahG, g]);
   }
-  return { geo: rumputBerdiri(lajur(alat, 5, 0.2, BAHU + 5.9, 0.05, 3, 3)), bahan: kusam('#a9b39c', { map: tekstur('rumput', true, 1, 1, mutu === 'tinggi' ? 8 : 4), vertexColors: true }) };
+  const geo = rumputBerdiri(lajur(alat, 5, 0.2, BAHU + 5.9, 0.05, 3, 3)), geoJauh = new THREE.BufferGeometry(); for (const n in geo.attributes) geoJauh.setAttribute(n, geo.attributes[n]); geoJauh.setIndex(geo.index); geoJauh.setDrawRange(0, 72);
+  return { geo, geoJauh, bahan: kusam('#a3a78c', { map: tekstur('rumput', true, 1, 1, mutu === 'tinggi' ? 8 : 4), vertexColors: true }) };
 }

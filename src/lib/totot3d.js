@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { bantu } from './tempo.js';
 import { bahanJalan, bahanSorotKabut, buatCermin, buatDebu, buatHujan, buatKilau, buatLensa } from './efek3d.js';
+import { buatHari, waktuDi } from './hari3d.js';
 import { UKURAN, acak, buatAlat, pilih } from '../simulator/alat.js';
-import { air, asasin as buatAsasin, bahanLangit as buatBahanLangit, kerb as buatKerb, lampuJalan, LALU_LINTAS, mobilPatwal, mobilPejabat, motorPatwal, papanJalan, pejabat as buatPejabat, pejabatAtap, pejalanKaki, pelataran, petir as buatPetir, pohonAngsana, pohonPalem, pohonTrembesi, anginPohon, poster, bahanPoster, rumput, sandal, telur, tomat, trotoar, warga as buatWarga, WARNA_BARANG, buatKota } from '../simulator/aset/index.js';
+import { MUTU, URUTAN } from '../simulator/mutu.js';
+import { air, asasin as buatAsasin, bahanLangit as buatBahanLangit, kerb as buatKerb, lampuJalan, LALU_LINTAS, mobilPatwal, mobilPejabat, motorPatwal, papanJalan, perabotJalan, pejabat as buatPejabat, pejabatAtap, pejalanKaki, pelataran, petir as buatPetir, pohonAngsana, pohonPalem, pohonTrembesi, anginPohon, poster, bahanPoster, rumput, sandal, semak, telur, tomat, trotoar, warga as buatWarga, WARNA_BARANG, buatKota } from '../simulator/aset/index.js';
 
 export { muatTekstur } from '../simulator/alat.js';
 
@@ -13,20 +15,21 @@ const kX = (x) => (x - 120) / 15.5, kZ = (y) => (y - 218) / 10;
 const { BAHU, POTONG } = UKURAN, JUMLAH = 5;
 const PI = Math.PI;
 
-export function buatPanggung(canvas, { gambar: citra, mutu = 'lancar', saatTurun } = {}) {
-  const r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.15;
+export function buatPanggung(canvas, { gambar: citra, mutu = 'sedang', saatTurun } = {}) {
+  const r = new THREE.WebGLRenderer({ canvas, antialias: mutu !== 'rendah', powerPreference: 'high-performance' });
+  r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.08; r.outputColorSpace = THREE.SRGBColorSpace;
   r.shadowMap.type = THREE.PCFShadowMap;
-  const alat = buatAlat({ citra, anisotropi: r.capabilities.getMaxAnisotropy(), mutu }), { alfaTex, landai, pijarTex, pijar, tekstur, std, kusam, uSekitar, beriBayang } = alat;
+  const alat = buatAlat({ citra, anisotropi: r.capabilities.getMaxAnisotropy(), mutu }), { alfaTex, landai, pijarTex, pijar, tekstur, std, kusam, uSekitar, uTembus, beriBayang, BAHAN } = alat;
   const adegan = new THREE.Scene(), kam = new THREE.PerspectiveCamera(58, 1, 0.3, 420);
-  adegan.fog = new THREE.Fog('#a86878', 55, 262);
+  adegan.fog = new THREE.FogExp2('#c3d3dd', 0.004);
 
-  // ===== langit senja, matahari menyilaukan tanpa tepi tegas, dan awan tipis tersinari dari bawah =====
-  const arahSurya = new THREE.Vector3(0.08, 0.065, -1.0).normalize();
-  const arahBulan = new THREE.Vector3(0.03, 0.02, -1.0).normalize();
-  // 0 = senja, 1 = malam; dipakai bersama oleh langit, gedung, dan cahaya
-  const uMendung = { value: 0 }, uMalam = { value: 0 }, uKabut = { value: new THREE.Vector3(0.659, 0.408, 0.471) };
-  const nilaiLangit = { uSunDir: { value: arahSurya }, uMoonDir: { value: arahBulan }, uMalam, uKabut, uMendung };
+  let mutuKini = MUTU[mutu] ? mutu : 'sedang', P = MUTU[mutuKini]; // preset grafik yang sedang dipakai
+
+  // ===== langit: siang berawan, senja, lalu malam. Warnanya diatur di hari3d.js =====
+  const hariKini = buatHari(), arahSurya = new THREE.Vector3(0, 1, 0), arahBulan = new THREE.Vector3(0, 0, -1);
+  // uSiang 1 = siang, 0 = senja; uMalam 0 = senja, 1 = malam; dipakai bersama oleh langit, gedung, dan cahaya
+  const uMendung = { value: 0 }, uSiang = { value: 1 }, uMalam = { value: 0 }, uKabut = { value: new THREE.Vector3() };
+  const nilaiLangit = { uSunDir: { value: arahSurya }, uMoonDir: { value: arahBulan }, uSiang, uMalam, uKabut, uMendung };
   const bahanLangit = buatBahanLangit(alat, nilaiLangit);
   const langit = new THREE.Mesh(new THREE.SphereGeometry(380, 32, 20), bahanLangit);
   adegan.add(langit);
@@ -34,11 +37,13 @@ export function buatPanggung(canvas, { gambar: citra, mutu = 'lancar', saatTurun
   // pantulan cat mobil & kaca gedung: ruang kecil berisi langit yang sama, dipotret ulang sedikit demi sedikit saat hari makin gelap
   let pm = new THREE.PMREMGenerator(r); const ruang = new THREE.Scene(), panelR = [];
   ruang.add(new THREE.Mesh(new THREE.SphereGeometry(50, 24, 16), buatBahanLangit(alat, nilaiLangit, false)));
-  for (const [w, h, d, x, y, z, c, k] of [[8, 0.5, 30, 0, 18, 0, '#b8ccff', 4.5], [0.5, 8, 24, -22, 8, 0, '#9db4ff', 2.4], [0.5, 8, 24, 22, 8, 0, '#ffa97a', 3.2]]) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial()); m.position.set(x, y, z); ruang.add(m); panelR.push({ m, senja: new THREE.Color(c).multiplyScalar(k), malam: new THREE.Color(y > 12 ? '#8fa6e0' : '#ffc890').multiplyScalar(k * (y > 12 ? 0.1 : 0.4)) });
+  // panel terang di atas dan samping: garis cahaya yang meluncur di bodi mobil. Deretan gedung di kiri kanan ikut terpantul gelap.
+  for (const [w, h, d, x, y, z, siang, senja, k] of [[8, 0.5, 30, 0, 18, 0, '#f4f8ff', '#c8d0ff', 4.2], [0.5, 8, 24, -22, 8, 0, '#cfe0f5', '#9db4ff', 2.2], [0.5, 8, 24, 22, 8, 0, '#ffedcf', '#ffa468', 3.2], [1, 9, 70, -30, 2, 0, '#8d8a84', '#4a4048', 0.5], [1, 9, 70, 30, 2, 0, '#6f7177', '#3c353f', 0.5]]) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial()), C = (c, q) => new THREE.Color(c).multiplyScalar(q); m.position.set(x, y, z); ruang.add(m);
+    panelR.push({ m, warna: [C(siang, k), C(senja, k), C(y > 12 ? '#8fa6e0' : '#ffc890', k * (y > 12 ? 0.1 : 0.4))] });
   }
-  // Senja dan malam dipotret sekali saat memuat, lalu dicampur di GPU. (Memotret ulang di tengah permainan bikin tersendat.)
-  let potret = [], campur = null, sisiC = 0, mC = 0;
+  // Siang, senja, dan malam dipotret sekali saat memuat, lalu dicampur di GPU. (Memotret ulang di tengah permainan bikin tersendat.)
+  let potret = [], campur = null, sisiC = 0, mC = 0, waktuP = 0;
   const layarC = new THREE.Scene(), kamC = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), bahanC = new THREE.ShaderMaterial({
     depthTest: false, depthWrite: false, uniforms: { a: { value: null }, b: { value: null }, m: { value: 0 }, sisi: { value: 0 }, lod: { value: 0 } },
     vertexShader: 'varying vec2 u; void main() { u = position.xy; gl_Position = vec4(position.xy, 0.0, 1.0); }',
@@ -50,22 +55,27 @@ export function buatPanggung(canvas, { gambar: citra, mutu = 'lancar', saatTurun
   });
   { const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), bahanC); q.frustumCulled = false; layarC.add(q); }
   function siapkanPantulan(atur) {
-    potret = [0, 1, 0].map((m) => { atur(m); for (const p of panelR) p.m.material.color.lerpColors(p.senja, p.malam, m); return pm.fromScene(ruang, 0.03, 0.1, 100, { size: 128 }); });
-    campur = potret[2]; bahanC.uniforms.a.value = potret[0].texture; bahanC.uniforms.b.value = potret[1].texture; adegan.environment = campur.texture; atur(0);
+    potret = [0, 1, 2, 0].map((w) => { atur(w); for (const p of panelR) p.m.material.color.copy(p.warna[w]); return pm.fromScene(ruang, 0.03, 0.1, 100, { size: 128 }); });
+    campur = potret[3]; adegan.environment = campur.texture; atur(0);
   }
   function potretPantulan() { // satu sisi kubus per frame, jadi hampir tidak terasa
-    if (!campur || (sisiC === 0 && Math.abs(uMalam.value - mC) < 0.004)) return;
-    if (sisiC === 0) mC = uMalam.value;
-    const un = bahanC.uniforms, bersih = r.autoClear; un.m.value = mC; un.sisi.value = sisiC; r.autoClear = false;
+    if (!campur || (sisiC === 0 && Math.abs(waktuP - mC) < 0.006)) return;
+    if (sisiC === 0) mC = waktuP;
+    const un = bahanC.uniforms, bersih = r.autoClear, i = mC < 1 ? 0 : 1; un.a.value = potret[i].texture; un.b.value = potret[i + 1].texture; un.m.value = mC - i; un.sisi.value = sisiC; r.autoClear = false;
     campur.texture.mipmaps.forEach((_, lod) => { un.lod.value = lod; r.setRenderTarget(campur, sisiC, lod); r.render(layarC, kamC); });
     r.setRenderTarget(null); r.autoClear = bersih; sisiC = (sisiC + 1) % 6;
   }
-  adegan.environmentIntensity = 0.85;
-  const hemi = new THREE.HemisphereLight('#8ea4e8', '#453042', 0.95); adegan.add(hemi);
-  const atas = new THREE.DirectionalLight('#ffb87a', 2.1);
-  atas.position.set(16, 9, -60); atas.target.position.set(0, 0, -10);
-  { const c = atas.shadow; c.mapSize.set(2048, 2048); Object.assign(c.camera, { left: -19, right: 19, top: 24, bottom: -20, near: 1, far: 150 }); c.bias = -0.0005; c.normalBias = 0.035; c.radius = 3; }
+  const hemi = new THREE.HemisphereLight(); adegan.add(hemi);
+  const atas = new THREE.DirectionalLight(); atas.shadow.bias = -0.0004; atas.shadow.normalBias = 0.03; atas.shadow.radius = 2.2;
   adegan.add(atas, atas.target); r.shadowMap.enabled = true; r.shadowMap.autoUpdate = false;
+  // Kamera bayangan dipaskan ke bagian jalan yang kelihatan saja, supaya setiap piksel petanya terpakai dan tepinya tajam.
+  const kotakB = new THREE.Vector3(), putarB = new THREE.Matrix4(), NOL = new THREE.Vector3(), ATAS = new THREE.Vector3(0, 1, 0);
+  function paskanBayangan(arah) {
+    const depan = -P.jauh, belakang = 13, sisi = 15, c = atas.shadow.camera; atas.target.position.set(0, 0, (depan + belakang) / 2); atas.position.copy(arah).multiplyScalar(110).add(atas.target.position);
+    if (!P.bayangan) return; putarB.lookAt(arah, NOL, ATAS).invert(); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (let i = 0; i < 8; i++) { kotakB.set(i & 1 ? sisi : -sisi, i & 2 ? 4 : 0, i & 4 ? depan : belakang).sub(atas.target.position).applyMatrix4(putarB); x0 = Math.min(x0, kotakB.x); x1 = Math.max(x1, kotakB.x); y0 = Math.min(y0, kotakB.y); y1 = Math.max(y1, kotakB.y); }
+    c.left = x0; c.right = x1; c.bottom = y0; c.top = y1; c.near = 10; c.far = 210; c.updateProjectionMatrix();
+  }
 
   // ===== iring-iringan =====
   const lampu = [];
@@ -86,22 +96,27 @@ export function buatPanggung(canvas, { gambar: citra, mutu = 'lancar', saatTurun
   const genang = ['#ff2f45', '#2f7bff'].map((c, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(15, 20), new THREE.MeshBasicMaterial({ map: pijarTex, color: c, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })); m.rotation.x = -PI / 2; m.position.set(i ? 3 : -3, 0.04, 0); adegan.add(m); return m; });
 
   // ===== jalan dan kota =====
-  const uGulir = { value: 0 }, jalanB = bahanJalan({ aspal: tekstur('aspal', true, 1, 1, mutu === 'tinggi' ? 16 : 2), data: tekstur('data', false, 1, 1, mutu === 'tinggi' ? 8 : 1) }, uGulir, uMalam);
+  const uGulir = { value: 0 }, jalanB = bahanJalan({ aspal: tekstur('aspal', true, 1, 1, { rendah: 2, sedang: 6 }[mutu] ?? 16), data: tekstur('data', false, 1, 1, { rendah: 1, sedang: 2 }[mutu] ?? 8) }, uGulir, uMalam);
   const jalan = new THREE.Mesh(new THREE.PlaneGeometry(BAHU * 2, 300), jalanB.bahan); jalan.rotation.x = -PI / 2; jalan.position.z = -125; jalan.receiveShadow = true; adegan.add(jalan);
-  // kilau lampu di aspal basah (mode Lancar) atau pantulan cermin sungguhan (mode Tinggi)
+  // kilau lampu di aspal basah (Rendah dan Sedang) atau pantulan cermin sungguhan (Tinggi)
   const kilau = buatKilau(72, jalanB.un); adegan.add(kilau.mesh);
   const hujan = buatHujan(); adegan.add(hujan.mesh); let hujanK = 0, basahK = 0, mendungL = -1;
   const tanah = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), kusam('#39445a')); tanah.rotation.x = -PI / 2; tanah.position.set(0, -0.06, -120); adegan.add(tanah);
 
   // ===== gedung dan pohon =====
-  const isiKota = buatKota(BAHU + 15.5, uMalam, tekstur('dinding', false, 1, 1, 1));
+  const isiKota = buatKota(BAHU + 15.5, uMalam, tekstur('dinding', false, 1, 1, 1), uSiang);
 
-  const POHON = { trembesi: pohonTrembesi(alat), angsana: pohonAngsana(alat), palem: pohonPalem(alat) }, uAnginPohon = anginPohon(alat);
+  const POHON = { trembesi: pohonTrembesi(alat), angsana: pohonAngsana(alat), palem: pohonPalem(alat) }, SEMAK = semak(alat), uAnginPohon = anginPohon(alat);
+
+  // Orang yang tidak kelihatan tidak perlu dihitung letaknya tiap frame.
+  const hemat = (g) => { const asli = g.updateMatrixWorld; g.updateMatrixWorld = function (paksa) { if (this.visible) asli.call(this, paksa); }; return g; };
+  // Kaki berayun dari pinggul; lututnya menekuk saat kaki itu dibawa maju, jadi telapaknya tidak menyeret aspal.
+  const melangkah = (kaki, lutut, fase, besar) => { kaki.rotation.x = Math.sin(fase) * besar; lutut.rotation.x = -(0.08 + Math.max(0, Math.cos(fase)) * 1.35) * besar; };
 
   // ===== NPC PEJALAN KAKI DI TROTOAR (Memfoto, Acuh, Jalan Sambil Dengerin Musik) =====
   const npcTrotoar = [];
   function buatNpcTrotoar(peran, sisiJalan, zAwal) {
-    const { g, badan, kepalaG, kakiL, kakiR, lenganL, lenganR, kilat } = pejalanKaki(alat, { peran });
+    const { g, badan, kepalaG, kakiL, kakiR, lututL, lututR, lenganL, lenganR, kilat } = pejalanKaki(alat, { peran });
     const xPos = peran === 'foto'
       ? sisiJalan * acak(BAHU + 0.65, BAHU + 1.45)
       : sisiJalan * acak(BAHU + 1.35, BAHU + 2.75);
@@ -117,17 +132,17 @@ export function buatPanggung(canvas, { gambar: citra, mutu = 'lancar', saatTurun
     }
 
     const info = {
-      g, badan, kepalaG, kakiL, kakiR, lenganL, lenganR, kilat,
-      peran, arahJalan, kecepatan: acak(1.05, 1.45),
+      g, badan, kepalaG, kakiL, kakiR, lututL, lututR, lenganL, lenganR, kilat,
+      peran, arahJalan, kecepatan: acak(1.05, 1.45), bagian: peran === 'foto' ? 0 : ((npcTrotoar.length * 7) % 10) / 10,
       fase: acak(0, PI * 2), ryDasar: g.rotation.y,
     };
     npcTrotoar.push(info);
-    return g;
+    return hemat(g);
   }
 
   // ===== akhir permainan: pejabat turun, warga berkumpul mengelilinginya =====
   const PUSAT_Z = -6; // titik kumpul, di depan mobil K 1
-  const demo = new THREE.Group(); demo.visible = false; adegan.add(demo);
+  const demo = hemat(new THREE.Group()); demo.visible = false; adegan.add(demo);
   const pejabat = buatPejabat(alat), POSTER = bahanPoster(alat); demo.add(pejabat.g);
   const warga = Array.from({ length: 22 }, (_, i) => {
     const w = buatWarga(alat, { nomor: i });
@@ -144,7 +159,7 @@ export function buatPanggung(canvas, { gambar: citra, mutu = 'lancar', saatTurun
   const diAtap = pejabatAtap(alat); diAtap.g.position.z = DADA.z; diAtap.g.visible = false; vip.add(diAtap.g);
   const peluru = Object.fromEntries(Object.entries({ telur, tomat, sandal, air }).map(([n, buat]) => { const m = buat(alat); m.visible = false; adegan.add(m); return [n, m]; }));
   const asasin = buatAsasin(alat), { pistol } = asasin;
-  const pertanda = pijar('#ff4d5e', 3.4, 0.55), tapak = new THREE.Mesh(geoTapak(), new THREE.MeshBasicMaterial({ color: '#ff5a68', transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false })); pertanda.position.y = 1.2; tapak.position.y = 0.05; asasin.g.add(pertanda, tapak); asasin.g.visible = false; adegan.add(asasin.g);
+  const pertanda = pijar('#ff4d5e', 3.4, 0.55), tapak = new THREE.Mesh(geoTapak(), new THREE.MeshBasicMaterial({ color: '#ff5a68', transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false })); pertanda.position.y = 1.2; tapak.position.y = 0.05; asasin.g.add(pertanda, tapak); asasin.g.visible = false; adegan.add(hemat(asasin.g));
   function geoTapak() { return new THREE.RingGeometry(0.62, 0.78, 32).rotateX(-PI / 2); }
   const PERCIK = 18, percik = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.085, 0), std('#ffffff', 0.5), PERCIK), butir = Array.from({ length: PERCIK }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3() })); percik.frustumCulled = false; percik.visible = false; adegan.add(percik);
   beriBayang(diAtap.g); beriBayang(asasin.g);
@@ -176,7 +191,7 @@ export function buatPanggung(canvas, { gambar: citra, mutu = 'lancar', saatTurun
     const a = s.asasin; asasin.g.visible = !!a; for (const n in peluru) peluru[n].visible = !!a && a.jenis === n && (!!a.dari || (a.fase === 'incar' && n !== 'air'));
     if (a) {
       const ax = kX(halus(a.xl, a.x)), az = kZ(halus(a.yl, a.y)), lari = a.fase === 'kabur', hx = pos.v - ax, hz = 0 - az; asasin.g.position.set(ax, Math.abs(ax) > BAHU ? 0.16 : 0.02, az); asasin.g.rotation.y = lari ? -a.sisi * PI / 2 : Math.atan2(-hx, -hz);
-      const l = lari ? Math.sin(wk * 14) * 0.9 : 0, air = a.jenis === 'air', ayun = a.fase === 'lempar' ? Math.min(1, a.t / 7) : 0; asasin.kaki[0].rotation.x = l; asasin.kaki[1].rotation.x = -l;
+      const l = lari ? Math.sin(wk * 14) * 0.9 : 0; melangkah(asasin.kaki[0], asasin.lutut[0], wk * 14, lari ? 0.9 : 0); melangkah(asasin.kaki[1], asasin.lutut[1], wk * 14 + PI, lari ? 0.9 : 0); const air = a.jenis === 'air', ayun = a.fase === 'lempar' ? Math.min(1, a.t / 7) : 0;
       asasin.tangan[1].rotation.set(lari ? l * 0.8 : air ? 1.5 : 3.0 - ayun * 2 + (ayun ? 0 : Math.sin(wk * 7) * 0.12), 0, air ? 0 : 0.1); asasin.tangan[0].rotation.set(lari ? -l * 0.8 : air ? 1.4 : 0.9, 0, air ? -0.35 : 0.1); pistol.visible = air;
       pertanda.visible = tapak.visible = !lari; tapak.scale.setScalar(tenang ? 1 : 1 + Math.sin(wk * 9) * 0.1);
       const m = peluru[a.jenis];
@@ -210,7 +225,7 @@ export function buatPanggung(canvas, { gambar: citra, mutu = 'lancar', saatTurun
     const lx = jx + (0 - jx) * mulus((p2 - 0.55) / 0.45), lz = jz + (0 - jz) * Math.min(1, p2 / 0.8), diam = p2 >= 1; // lewat samping mobil dulu
     P.g.visible = u > 0.5; P.g.position.set(lx, -0.35 * (1 - p1), lz);
     P.g.rotation.y = diam ? PI + 0.42 + Math.sin(t * 0.9) * 0.35 : p2 > 0.55 ? 0.7 : 0;
-    const ayun = diam ? 0 : Math.sin(t * 11) * 0.6; P.kaki[0].rotation.x = ayun; P.kaki[1].rotation.x = -ayun;
+    const ayun = diam ? 0 : Math.sin(t * 9) * 0.5; P.kaki.forEach((q, i) => melangkah(q, P.lutut[i], t * 9 + i * PI, diam ? 0 : 0.5));
     const bicara = s.celoteh.some((c) => c.siapa === 'pejabat');
     if (!diam) { P.tangan[0].rotation.set(-ayun * 0.7, 0, 0); P.tangan[1].rotation.set(ayun * 0.7, 0, 0); P.badan.rotation.x = 0; }
     else if (senang) { P.tangan[0].rotation.set(0.1, 0, 0.1); P.tangan[1].rotation.set(2.75, 0, Math.sin(t * 7) * 0.3); }
@@ -223,7 +238,7 @@ export function buatPanggung(canvas, { gambar: citra, mutu = 'lancar', saatTurun
       const sampai = Math.hypot(w.tx - w.x, w.tz - w.z);
       if (t > w.tunda + 0.4 && sampai > 0.06) { const v = Math.min(sampai, Math.min(dt, 50) / 1000 * (senang ? 3.6 : 4.4)); w.x += ((w.tx - w.x) / sampai) * v; w.z += ((w.tz - w.z) / sampai) * v; }
       const lari = t > w.tunda + 0.4 && sampai > 0.12, hx = lari ? w.tx - w.x : (P.g.visible ? lx : 0.8) - w.x, hz = lari ? w.tz - w.z : (P.g.visible ? lz : 5) - w.z; // menghadap mobil dulu, lalu mengikuti pejabatnya
-      w.g.rotation.y = Math.atan2(-hx, -hz); const l = lari ? Math.sin(t * 13 + w.fase) * 0.8 : 0; w.kaki[0].rotation.x = l; w.kaki[1].rotation.x = -l;
+      w.g.rotation.y = Math.atan2(-hx, -hz); const l = lari ? Math.sin(t * 13 + w.fase) * 0.8 : 0; for (let q = 0; q < 2; q++) melangkah(w.kaki[q], w.lutut[q], t * 13 + w.fase + q * PI, lari ? 0.8 : 0); w.berdiri(!lari);
       const semangat = bicara ? 0.35 : 1, loncat = lari ? Math.abs(Math.sin(t * 13 + w.fase)) * 0.06 : Math.max(0, Math.sin(t * 6 + w.fase)) * (senang ? 0.1 : 0.05) * semangat;
       w.g.position.set(w.x, loncat, w.z);
       if (lari) { w.tangan[0].rotation.set(-l * 0.8, 0, 0); w.tangan[1].rotation.set(l * 0.8, 0, 0); }
@@ -244,14 +259,16 @@ export function buatPanggung(canvas, { gambar: citra, mutu = 'lancar', saatTurun
   const bahanPendar = new THREE.SpriteMaterial({ map: pijarTex, color: '#ffcf8f', transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false });
   const bahanGenang = new THREE.MeshBasicMaterial({ map: pijarTex, color: '#ffbd70', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }), geoGenang = new THREE.PlaneGeometry(19, 25).rotateX(-PI / 2);
   const o = new THREE.Object3D();
-  const banyak = (geo, mat, daftar) => { const m = new THREE.InstancedMesh(geo, mat, daftar.length); daftar.forEach(([x, y, z, sx = 1, sy = sx, sz = sx, ry = 0], i) => { o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.rotation.set(0, ry, 0); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.frustumCulled = false; return m; };
+  const banyak = (geo, mat, daftar) => { const m = new THREE.InstancedMesh(geo, mat, daftar.length); daftar.forEach(([x, y, z, sx = 1, sy = sx, sz = sx, ry = 0], i) => { o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.rotation.set(0, ry, 0); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); return m; };
 
   const bekukan = (g) => g.children.forEach((c) => { c.updateMatrix(); c.matrixAutoUpdate = false; }); // bagian yang tidak bergerak sendiri
+  const warnaT = new THREE.Color(), warnai = (m, n, beda, bunga = 0) => { for (let i = 0; i < n; i++) { const k = acak(1 - beda, 1 + beda); if (Math.random() < bunga) warnaT.setRGB(...pilih([[1.5, 0.62, 0.95], [1.5, 1.1, 0.5], [1.45, 0.7, 0.55]])); else warnaT.setRGB(k * acak(0.94, 1.12), k, k * acak(0.85, 1.05)); m.setColorAt(i, warnaT); } }, semakB = [];
+  const pepohonan = []; // supaya preset Rendah bisa menggambar lebih sedikit
   const potongan = Array.from({ length: JUMLAH }, (_, n) => {
     const g = new THREE.Group();
     const pTrembesi = [], pAngsana = [], pPalem = [];
     const ti = [], la = [], gn = [];
-    for (const { geo, bahan } of LAJUR) { const m = new THREE.Mesh(geo, bahan); m.receiveShadow = geo === LAJUR[0].geo || geo === LAJUR[2].geo; g.add(m); }
+    for (const { geo, bahan, geoJauh } of LAJUR) { const m = new THREE.Mesh(geo, bahan); if (geoJauh) g.userData.rumput = { m, geo, geoJauh }; m.receiveShadow = geo === LAJUR[0].geo || geo === LAJUR[2].geo; g.add(m); }
 
     for (const a of [-1, 1]) {
       // NPC orang di trotoar: 1 memfoto, 1 acuh, 1 jalan sambil dengerin musik per sisi per potongan
@@ -281,14 +298,18 @@ export function buatPanggung(canvas, { gambar: citra, mutu = 'lancar', saatTurun
       }
     }
 
-    for (const [p, daftar] of [[POHON.trembesi, pTrembesi], [POHON.angsana, pAngsana], [POHON.palem, pPalem]]) if (daftar.length) g.add(banyak(p.batang, p.bahanBatang, daftar), banyak(p.daun, p.bahanDaun, daftar));
+    for (const [p, daftar] of [[POHON.trembesi, pTrembesi], [POHON.angsana, pAngsana], [POHON.palem, pPalem]]) if (daftar.length) { daftar.sort(() => Math.random() - 0.5); for (const m of [banyak(p.batang, p.bahanBatang, daftar), banyak(p.daun, p.bahanDaun, daftar)]) { m.userData.penuh = daftar.length; pepohonan.push(m); g.add(m); if (m.material === p.bahanDaun) warnai(m, daftar.length, 0.16); } }
+    { // semak di antara pohon, sebagian berbunga
+      const d = []; for (const a of [-1, 1]) for (let i = 0; i < 9; i++) { const u = acak(0.7, 1.25); d.push([a * (BAHU + acak(4.3, 7.6)), 0.12, -POTONG / 2 + 3 + i * 6.6 + acak(-2, 2), u, u * acak(0.8, 1.2), u, acak(0, 6)]); }
+      const m = banyak(SEMAK.daun, SEMAK.bahanDaun, d); warnai(m, d.length, 0.2, 0.28); semakB.push(m); g.add(m);
+    }
     g.add(banyak(LAMPU.rangka, LAMPU.bahanRangka, ti), banyak(LAMPU.lampu, LAMPU.bahanLampu, ti), banyak(geoGenang, bahanGenang, gn)); const kc = banyak(geoKerucut, bahanKerucut, la); kc.visible = false; kerucut.push(kc); g.add(kc);
 
-    g.add(...isiKota(POTONG));
+    g.userData.perabot = perabotJalan(alat); g.add(...isiKota(POTONG), g.userData.perabot);
 
     if (n % 2 === 0) g.add(papanJalan(alat, { nomor: n / 2 }));
     for (const c of g.children) if (!npcTrotoar.some((q) => q.g === c)) { c.updateMatrix(); c.matrixAutoUpdate = false; }
-    g.traverse((c) => { if (c.isInstancedMesh && c.material !== bahanKerucut && c.material !== bahanGenang && c.material !== LAMPU.bahanLampu) c.castShadow = true; });
+    g.traverse((c) => { if (c.isInstancedMesh && c.material !== bahanKerucut && c.material !== bahanGenang && c.material !== LAMPU.bahanLampu && c.material !== SEMAK.bahanDaun) c.castShadow = true; });
     g.position.z = 15 - n * POTONG; adegan.add(g); return g;
   });
 
@@ -333,24 +354,31 @@ export function buatPanggung(canvas, { gambar: citra, mutu = 'lancar', saatTurun
     }
   }
 
-  // ===== perjalanan dari senja ke malam =====
-  const kbH = new THREE.Color(), kbHS = new THREE.Color('#6a626e'), kbHM = new THREE.Color('#171b2a'), kbS = new THREE.Color('#a86878'), kbM = new THREE.Color('#1b2140'), hS = new THREE.Color('#8ea4e8'), hM = new THREE.Color('#7683ad'), aS = new THREE.Color('#ffb87a'), aM = new THREE.Color('#c3cdea'), warnaK = new THREE.Color();
-  function aturHari(m) {
-    uMalam.value = m; const md = uMendung.value; mendungL = md; adegan.fog.color.lerpColors(kbS, kbM, m).lerp(kbH.lerpColors(kbHS, kbHM, m), md); adegan.fog.far = 262 - 70 * md; adegan.fog.color.getRGB(warnaK, THREE.SRGBColorSpace); uKabut.value.set(warnaK.r, warnaK.g, warnaK.b);
-    arahSurya.set(0.08, 0.065 - 0.2 * m, -1).normalize(); arahBulan.set(0.02, -0.03 + 0.115 * Math.min(1, Math.max(0, (m - 0.35) / 0.65)), -1).normalize();
-    hemi.color.lerpColors(hS, hM, m); hemi.intensity = (0.95 - 0.33 * m) * (1 + 0.05 * md); atas.color.lerpColors(aS, aM, m); atas.intensity = (2.1 - 1.3 * m) * (1 - 0.82 * md); atas.position.set(16 - 22 * m, 9 + 26 * m, -60 + 82 * m);
-    uSekitar.value.setRGB(0.46 - 0.33 * m, 0.33 - 0.19 * m, 0.40 - 0.17 * m); adegan.environmentIntensity = 0.85; const l = Math.max(m, md * 0.75); /* lampu ikut menyala saat mendung */ bahanSorot.opacity = 0.34 + 0.18 * l; bahanSorotNpc.opacity = 0.34 * l; bahanEkor.opacity = 0.55 * l; bahanPendar.opacity = (0.6 + 0.4 * l) * (tinggiM ? 0.62 : 1); bahanGenang.opacity = (tinggiM ? 0.26 : 0.34) * l * l; uSorot.value = 0.08 + 0.42 * l; for (const b of [bahanSorotNpc, bahanEkor, bahanGenang]) b.visible = b.opacity > 0.01;
+  // ===== perjalanan dari siang ke senja ke malam =====
+  const warnaK = new THREE.Color(), lampuMati = new THREE.Color('#8b8f96'), lampuNyala = new THREE.Color('#ffe0ac');
+  function aturHari(waktu) {
+    const md = uMendung.value, h = hariKini(waktu, md), m = h.malam; waktuP = waktu; mendungL = md; uMalam.value = m; uSiang.value = h.siang; arahSurya.copy(h.arahSurya); arahBulan.copy(h.arahBulan);
+    adegan.fog.color.copy(h.kabut); adegan.fog.density = h.padat; h.kabut.getRGB(warnaK, THREE.SRGBColorSpace); uKabut.value.set(warnaK.r, warnaK.g, warnaK.b);
+    hemi.color.copy(h.langit); hemi.groundColor.copy(h.tanah); hemi.intensity = h.hemi; atas.color.copy(h.surya); atas.intensity = h.kuat; atas.castShadow = P.bayangan > 0 && h.kuat > 0.02; paskanBayangan(h.arah);
+    uSekitar.value.copy(h.sekitar); uTembus.value.copy(h.surya).multiplyScalar(h.kuat * (0.035 + 0.06 * (1 - h.siang) * (1 - m))); adegan.environmentIntensity = h.pantul;
+    // lampu menyala bertahap mulai senja, dan ikut menyala saat mendung
+    const l = Math.max(m, md * 0.75), s = Math.max(1 - h.siang, md * 0.8); bahanSorot.opacity = 0.05 + 0.29 * s + 0.18 * l; bahanSorotNpc.opacity = 0.34 * l; bahanEkor.opacity = 0.2 * s + 0.35 * l; bahanPendar.opacity = s * (0.5 + 0.5 * l) * (P.lensa ? 0.62 : 1); bahanGenang.opacity = (P.lensa ? 0.26 : 0.34) * l * l; uSorot.value = 0.08 * s + 0.42 * l; LAMPU.bahanLampu.color.lerpColors(lampuMati, lampuNyala, s);
+    for (const b of [bahanSorotNpc, bahanEkor, bahanGenang, bahanPendar]) b.visible = b.opacity > 0.01;
   }
-  let hari = 0, tinggiM = mutu === 'tinggi'; siapkanPantulan(aturHari);
+  let hari = 0; siapkanPantulan(aturHari);
 
   let awal = true, siapGpu = false, lebar = 0, tinggi = 0, dprAwal = 1, dpr = 1, lama = 0, hit = -90, turun = 0, rataAwal = 0, goncang = 0, xk = 0, fov = 58, gulirLalu = 0, wk = 0;
-  // ===== dua mode gambar. Lancar: untuk HP. Tinggi: cermin jalan, bayangan, sorot kabut, debu, dan efek kamera =====
-  tinggiM = false; let lensa = null, cermin = null, debu = null, laju = 0;
+  // ===== preset grafik (mutu.js) =====
+  let lensa = null, cermin = null, debu = null, laju = 0;
   function aturMutu(v) {
-    tinggiM = v === 'tinggi';
-    if (tinggiM && !lensa) { lensa = buatLensa(r); cermin = buatCermin(r, jalanB.un); debu = buatDebu(uMalam); adegan.add(debu.mesh); }
-    atas.castShadow = tinggiM; jalanB.un.uPantulK.value = 0; kilau.mesh.visible = !tinggiM; for (const k of kerucut) k.visible = tinggiM; if (debu) debu.mesh.visible = tinggiM;
-    dprAwal = dpr = Math.min(devicePixelRatio || 1, 1.5); lama = turun = 0; hit = -90; siapGpu = false; lebar = 0; aturHari(hari);
+    mutuKini = MUTU[v] ? v : 'sedang'; P = MUTU[mutuKini];
+    if (P.lensa && !lensa) lensa = buatLensa(r, P.msaa);
+    if (P.cermin && !cermin) { cermin = buatCermin(r, jalanB.un); debu = buatDebu(uMalam); adegan.add(debu.mesh); }
+    const b = atas.shadow; if (P.bayangan && b.mapSize.x !== P.bayangan) { b.mapSize.set(P.bayangan, P.bayangan); b.map?.dispose(); b.map = null; }
+    jalanB.un.uPantulK.value = 0; kilau.mesh.visible = !P.cermin; for (const k of kerucut) k.visible = P.cermin; if (debu) debu.mesh.visible = P.cermin;
+    BAHAN.polos.clearcoat = vip.children[0].material.clearcoat = P.catKilap ? 1 : 0;
+    for (const m of pepohonan) m.count = Math.ceil(m.userData.penuh * P.pohon); for (const m of semakB) m.visible = P.semak;
+    dprAwal = dpr = Math.min(devicePixelRatio || 1, P.dpr); lama = turun = 0; hit = -90; siapGpu = false; lebar = 0; aturHari(hari);
   }
   const pos = { v: 0, k: 0, p: [0, 0] }, kini = new THREE.Vector3(0, 4, 12), lihat = new THREE.Vector3(0, 1, -8), tuju = new THREE.Vector3(), tl = new THREE.Vector3();
   const wLampu = new THREE.Color('#ffb868'), wEkor = new THREE.Color('#ff2c34');
@@ -361,22 +389,23 @@ export function buatPanggung(canvas, { gambar: citra, mutu = 'lancar', saatTurun
     const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h || (w === lebar && h === tinggi)) return;
     lebar = w; tinggi = h; pasangUkuran(); kam.aspect = w / h; kam.updateProjectionMatrix();
   }
-  function pasangUkuran() { r.setPixelRatio(dpr); r.setSize(lebar, tinggi, false); if (tinggiM) { const v = r.getDrawingBufferSize(new THREE.Vector2()); lensa.ukuran(v.x, v.y); cermin.ukuran(v.x, v.y); debu.un.uS.value = v.y; } }
+  function pasangUkuran() { r.setPixelRatio(dpr); r.setSize(lebar, tinggi, false); const v = r.getDrawingBufferSize(new THREE.Vector2()); if (P.lensa) lensa.ukuran(v.x, v.y); if (P.cermin) { cermin.ukuran(v.x, v.y); debu.un.uS.value = v.y; } }
   aturMutu(mutu);
 
   function gambar(s, input, dt) {
     ukuran(); if (!lebar) return;
-    // turunkan resolusi kalau HP-nya kewalahan
-    if (dt > 0 && dt < 200 && ++hit > 0) {
+    // Kalau perangkatnya kewalahan: kecilkan resolusi dulu, lalu turun satu preset.
+    if (dt > 0 && dt < 200 && ++hit > 0 && turun >= 0) {
       lama += dt;
       if (hit === 50) {
-        const rata = lama / hit; lama = hit = 0; const pasang = (v) => { dpr = v; pasangUkuran(); hit = -15; };
-        if (tinggiM) { // mode Tinggi: kecilkan resolusi dulu; kalau tetap berat, pindah ke Lancar
-          if (rata > 21) { if (++turun <= 3 && dpr > 0.85) pasang(Math.max(0.85, dpr * 0.85)); else if (rata > 25) { aturMutu('lancar'); saatTurun?.(); ukuran(); } }
-        } else if (rata > 19 && dpr > 0.75 && turun >= 0) {
+        const rata = lama / hit, pasang = (v) => { dpr = v; pasangUkuran(); hit = -15; }; lama = hit = 0;
+        if (rata > 20) {
           if (!turun) rataAwal = rata;
-          if (turun >= 3 && rata > rataAwal * 0.92) { turun = -1; pasang(dprAwal); } // resolusi bukan penyebabnya (misalnya mode hemat baterai): kembalikan
-          else { turun++; pasang(Math.max(0.75, dpr * 0.85)); }
+          const macet = turun >= 2 && rata > rataAwal * 0.92; // resolusi tidak menolong
+          if (macet && rata > 31 && rata < 35.5) { turun = -1; pasang(dprAwal); } // pas 30 FPS: dibatasi mode hemat baterai, jadi kualitasnya dikembalikan
+          else if (!macet && dpr > P.dprMin) { turun++; pasang(Math.max(P.dprMin, dpr * 0.85)); }
+          else if (mutuKini !== URUTAN[0] && rata > 23) { aturMutu(URUTAN[URUTAN.indexOf(mutuKini) - 1]); saatTurun?.(mutuKini); ukuran(); }
+          else if (macet) { turun = -1; pasang(dprAwal); }
         }
       }
     }
@@ -387,17 +416,17 @@ export function buatPanggung(canvas, { gambar: citra, mutu = 'lancar', saatTurun
     const gulirKini = halus(s.gl, s.gulir), geser = (gulirKini - gulirLalu) / 10; gulirLalu = gulirKini;
     const aktif = input.sirine && s.energi > 0 && s.screen === 'PLAYING', kedip = aktif || !main;
 
-    // makin jauh makin malam: mulai gelap di 200 m, malam penuh sekitar 2.000 m
-    const sasaran = main ? Math.min(1, Math.max(0, (s.jarak - 200) / 1800)) : 0; hari += (sasaran - hari) * Math.min(1, 0.04 * d); 
+    // makin jauh makin malam: siang di awal, senja di tengah jalan, malam menjelang sampai
+    const sasaran = main ? waktuDi(s.jarak) : 0; hari += (sasaran - hari) * Math.min(1, 0.04 * d);
     // cuaca: hujannya datang cepat, jalannya basah dalam beberapa detik, lalu kering pelan-pelan
     const mauHujan = main && s.hujan ? 1 : 0; hujanK += Math.sign(mauHujan - hujanK) * Math.min(Math.abs(mauHujan - hujanK), jeda ? 0 : dtDetik / 1.4); basahK = main ? Math.min(1, Math.max(0, basahK + (jeda ? 0 : mauHujan ? dtDetik / 5 : -dtDetik / 26))) : 0;
-    if (!main) hujanK = 0; uMendung.value = hujanK * hujanK * (3 - 2 * hujanK); jalanB.un.uBasah.value = basahK; jalanB.un.uHujan.value = hujanK; jalanB.un.uWaktuH.value = wk % 600; jalanB.un.uPantulK.value = tinggiM ? basahK : 0;
-    hujan.mesh.visible = hujanK > 0.01; if (hujan.mesh.visible) { hujan.un.uT.value = wk; hujan.un.uZ.value = (hujan.un.uZ.value + geser) % 44; hujan.un.uK.value = hujanK; hujan.un.uL.value += ((s.screen === 'PLAYING' ? (aktif ? 1 : 0.6) : 0) - hujan.un.uL.value) * Math.min(1, 0.05 * d); hujan.banyak(tenang ? 260 : tinggiM ? 1000 : 520); }
-    if (Math.abs(hari - uMalam.value) > 0.0005 || Math.abs(uMendung.value - mendungL) > 0.002) aturHari(hari); potretPantulan();
+    if (!main) hujanK = 0; uMendung.value = hujanK * hujanK * (3 - 2 * hujanK); jalanB.un.uBasah.value = basahK; jalanB.un.uHujan.value = hujanK; jalanB.un.uWaktuH.value = wk % 600; jalanB.un.uPantulK.value = P.cermin ? basahK : 0;
+    hujan.mesh.visible = hujanK > 0.01; if (hujan.mesh.visible) { hujan.un.uT.value = wk; hujan.un.uZ.value = (hujan.un.uZ.value + geser) % 44; hujan.un.uK.value = hujanK; hujan.un.uL.value += ((s.screen === 'PLAYING' ? (aktif ? 1 : 0.6) : 0) - hujan.un.uL.value) * Math.min(1, 0.05 * d); hujan.banyak(tenang ? 260 : P.cermin ? 1000 : P.semak ? 520 : 300); }
+    if (Math.abs(hari - waktuP) > 0.0005 || Math.abs(uMendung.value - mendungL) > 0.002) aturHari(hari); potretPantulan();
 
     // jalan, kota
     uGulir.value = (uGulir.value + geser / 20) % 20;
-    for (const p of potongan) { p.position.z += geser; if (p.position.z > POTONG / 2 + 25) p.position.z -= POTONG * JUMLAH; }
+    for (const p of potongan) { p.position.z += geser; if (p.position.z > POTONG / 2 + 25) p.position.z -= POTONG * JUMLAH; const z = p.position.z, { rumput: h, perabot } = p.userData; h.m.geometry = z > (P.semak ? -75 : -35) ? h.geo : h.geoJauh; perabot.visible = P.semak || z > -110; } // helai rumput dan benda kecil yang jauh tidak kelihatan, jadi tidak digambar
 
     // iring-iringan, belakangan menyusul posisi mobil utama
     const x = kX(halus(s.xl, s.x)), ikut = (a, b, k) => a + (b - a) * (1 - Math.pow(1 - k, d));
@@ -437,17 +466,16 @@ export function buatPanggung(canvas, { gambar: citra, mutu = 'lancar', saatTurun
     if (!jeda) {
       fotoLagi -= dtDetik; // orang yang memotret cuma muncul satu, tiap 6 sampai 10 detik
       for (const n of npcTrotoar) {
-        const zn = n.g.parent.position.z + n.g.position.z; n.g.visible = zn > -85 && zn < 16; // yang jauh tidak digambar
-        if (n.peran === 'foto') { if (!n.g.visible) n.giliran = false; else if (!n.giliran && fotoLagi <= 0 && zn < -55) { n.giliran = true; fotoLagi = acak(6, 10); } n.g.visible = !!n.giliran; }
+        const zn = n.g.parent.position.z + n.g.position.z; n.g.visible = zn > -P.dekat && zn < 16 && n.bagian < P.orang; // yang jauh tidak digambar
+        if (n.peran === 'foto') { if (!n.g.visible) n.giliran = false; else if (!n.giliran && fotoLagi <= 0 && zn < -P.dekat * 0.65) { n.giliran = true; fotoLagi = acak(6, 10); } n.g.visible = !!n.giliran; }
         if (!n.g.visible && n.peran !== 'musik') continue;
         if (n.peran === 'musik') {
           n.g.position.z += n.arahJalan * n.kecepatan * dtDetik;
           if (n.g.position.z > POTONG / 2 - 2) n.g.position.z = -POTONG / 2 + 2;
           else if (n.g.position.z < -POTONG / 2 + 2) n.g.position.z = POTONG / 2 - 2;
           const langkah = wk * 5.8 + n.fase;
-          const ayunK = Math.sin(langkah) * 0.52;
-          n.kakiL.rotation.x = ayunK;
-          n.kakiR.rotation.x = -ayunK;
+          const ayunK = Math.sin(langkah) * 0.46;
+          melangkah(n.kakiL, n.lututL, langkah, 0.46); melangkah(n.kakiR, n.lututR, langkah + PI, 0.46);
           n.lenganL.rotation.x = -ayunK * 0.65;
           const balas = s.dada > 0 && !s.noda && zn > -48 && zn < 8; n.lenganR.rotation.x = balas ? 2.8 : ayunK * 0.65; n.lenganR.rotation.z = balas ? Math.sin(wk * 9 + n.fase) * 0.4 : 0;
           n.badan.position.y = 0.88 + Math.abs(Math.sin(langkah)) * 0.035;
@@ -468,10 +496,10 @@ export function buatPanggung(canvas, { gambar: citra, mutu = 'lancar', saatTurun
 
     // strobo
     const f = tenang ? wk * 1.6 : wk * 5.8, nyalaF = (n) => (kedip ? (Math.floor(f + n) % 2 === 0 ? 1 : 0.06) : 0.12);
-    for (const l of lampu) { const v = nyalaF(l.fase); l.m.material.color.copy(l.warna).multiplyScalar(0.25 + v * 1.1); l.p.material.opacity = kedip ? v * 0.95 : 0; l.p.visible = kedip; }
+    for (const l of lampu) { const v = nyalaF(l.fase); l.m.material.color.copy(l.warna).multiplyScalar(0.25 + v * 1.1); l.p.material.opacity = kedip ? v * (0.95 - 0.45 * uSiang.value) : 0; l.p.visible = kedip; }
     const kuat = aktif ? 1 : kedip ? 0.55 : 0;
-    const merahK = nyalaF(0) > 0.5; cahaya.color.copy(merahK ? cM : cB); cahaya.intensity = (merahK ? 75 : 95) * kuat; cahaya.position.set(pos.k + (merahK ? -1.4 : 1.4), 2.6, 4);
-    genang.forEach((m, i) => { m.material.opacity = nyalaF(i) * (tinggiM ? 0.22 : 0.36) * kuat; m.visible = m.material.opacity > 0.01; m.position.x = pos.k + (i ? 3 : -3); m.position.z = 1; });
+    const merahK = nyalaF(0) > 0.5; cahaya.color.copy(merahK ? cM : cB); cahaya.intensity = (merahK ? 75 : 95) * kuat * (1 - 0.55 * uSiang.value); cahaya.position.set(pos.k + (merahK ? -1.4 : 1.4), 2.6, 4);
+    genang.forEach((m, i) => { m.material.opacity = nyalaF(i) * (P.lensa ? 0.22 : 0.36) * (1 - 0.6 * uSiang.value) * kuat; m.visible = m.material.opacity > 0.01; m.position.x = pos.k + (i ? 3 : -3); m.position.z = 1; });
 
     gambarDemo(s, jeda ? 0 : dt);
     gambarDada(s, jeda ? 0 : dtDetik, halus, vx);
@@ -509,8 +537,8 @@ export function buatPanggung(canvas, { gambar: citra, mutu = 'lancar', saatTurun
     uAnginPohon.value = tenang ? 0 : wk;
     langit.position.x = kam.position.x;
     // kilau lampu di aspal basah
-    if (!tinggiM && basahK < 0.03) kilau.mesh.visible = false;
-    else if (!tinggiM) {
+    if (!P.cermin && basahK < 0.03) kilau.mesh.visible = false;
+    else if (!P.cermin) {
       const m = Math.max(uMalam.value, uMendung.value * 0.85); kilau.mulai(basahK);
       for (const p of potongan) for (const a of [-1, 1]) for (const lz of [-15, 15]) { const z = p.position.z + lz; if (m > 0.05 && z < 6 && z > -85) kilau.taruh(a * (BAHU - 1), 6.2, z, wLampu, 0.12 + 0.62 * m, 1.7, 13); }
       const ekor = (x, z, w, y, k) => { for (const a of w ? [-1, 1] : [0]) kilau.taruh(x + a * w, y, z, wEkor, k, 0.8, 4.2); };
@@ -519,13 +547,12 @@ export function buatPanggung(canvas, { gambar: citra, mutu = 'lancar', saatTurun
       if (kuat) { kilau.taruh(pos.k - 0.42, 1.65, 6.4, cM, nyalaF(0) * 1.1 * kuat, 1.8, 6); kilau.taruh(pos.k + 0.42, 1.65, 6.4, cB, nyalaF(1) * 1.3 * kuat, 1.8, 6); patwal.forEach((q, i) => kilau.taruh(pos.p[i], 1.15, q.position.z + 1, i ? cB : cM, nyalaF(i) * 0.9 * kuat, 1.1, 5)); }
       kilau.selesai();
     }
-    if (tinggiM) { debu.un.uZ.value = (debu.un.uZ.value + geser) % 60; debu.un.uT.value = wk; }
-    laju = ikut(laju, tenang || !main || layarAkhir || jeda ? 0 : aktif ? 1 : s.pacu > 0 ? 0.7 : 0.16, 0.08);
+    if (P.cermin) { debu.un.uZ.value = (debu.un.uZ.value + geser) % 60; debu.un.uT.value = wk; }
+    laju = ikut(laju, tenang || !main || layarAkhir || jeda ? 0 : aktif ? 1 : s.pacu > 0 ? 0.8 : 0.3, 0.08);
     if (!siapGpu) { siapGpu = true; r.compile(adegan, kam); lensa?.siap(); } // semua shader disiapkan di awal, bukan saat pertama muncul
-    if (tinggiM) {
-      if (basahK > 0.02) { const hj = hujan.mesh.visible; jalan.visible = tanah.visible = debu.mesh.visible = hujan.mesh.visible = false; cermin.potret(adegan, kam); jalan.visible = tanah.visible = debu.mesh.visible = true; hujan.mesh.visible = hj; } else r.shadowMap.needsUpdate = true; // jalan kering tidak perlu cermin
-      r.setRenderTarget(lensa.utama); r.clear(); r.render(adegan, kam); lensa.tampil(laju, wk, uMalam.value);
-    } else r.render(adegan, kam);
+    if (P.cermin && basahK > 0.02) { const hj = hujan.mesh.visible; jalan.visible = tanah.visible = debu.mesh.visible = hujan.mesh.visible = false; cermin.potret(adegan, kam); jalan.visible = tanah.visible = debu.mesh.visible = true; hujan.mesh.visible = hj; } // jalan kering tidak perlu cermin
+    else r.shadowMap.needsUpdate = atas.castShadow;
+    if (P.lensa) { r.setRenderTarget(lensa.utama); r.clear(); r.render(adegan, kam); lensa.tampil(laju, wk, uMalam.value, uSiang.value); } else r.render(adegan, kam);
     gambarBalon(s);
   }
   // HP bisa mencabut kartu grafis saat aplikasinya ditinggal. three.js memulihkan bentuk dan tekstur sendiri,

@@ -1,15 +1,15 @@
-// ASET: langit. Digambar dengan shader: senja, matahari, awan tipis, malam dengan bintang dan bulan, serta mendung saat hujan.
-// Nilai dari mesin game: uSunDir dan uMoonDir (arah), uMalam (0 senja, 1 malam), uKabut (warna kabut), uMendung (0..1).
+// ASET: langit. Digambar dengan shader: siang berawan, senja keemasan, malam dengan bintang dan bulan, gunung di kejauhan, dan mendung.
+// Nilai dari mesin game: uSunDir dan uMoonDir (arah), uSiang (1 siang, 0 senja), uMalam (0 senja, 1 malam), uKabut (warna kabut), uMendung (0..1).
 // Wajib di uniforms: uTime, diisi mesin game untuk menggerakkan awan.
 // denganAwan = false dipakai untuk pantulan di cat mobil, jadi harus ringan.
 import * as THREE from 'three';
 
-export default (alat, { uSunDir, uMoonDir, uMalam, uKabut, uMendung }, denganAwan = true) => new THREE.ShaderMaterial({
+export default (alat, { uSunDir, uMoonDir, uSiang, uMalam, uKabut, uMendung }, denganAwan = true) => new THREE.ShaderMaterial({
   side: THREE.BackSide,
   fog: false,
   depthWrite: false,
   uniforms: {
-    uSunDir, uMoonDir, uMalam, uKabut, uMendung,
+    uSunDir, uMoonDir, uSiang, uMalam, uKabut, uMendung,
     uTime: { value: 0 },
     uClouds: { value: denganAwan ? 1.0 : 0.0 },
   },
@@ -21,7 +21,7 @@ export default (alat, { uSunDir, uMoonDir, uMalam, uKabut, uMendung }, denganAwa
     }
   `,
   fragmentShader: `
-    uniform vec3 uSunDir; uniform vec3 uMoonDir; uniform float uMendung; uniform float uMalam; uniform vec3 uKabut;
+    uniform vec3 uSunDir; uniform vec3 uMoonDir; uniform float uMendung; uniform float uSiang; uniform float uMalam; uniform vec3 uKabut;
     uniform float uTime;
     uniform float uClouds;
     varying vec3 vDir;
@@ -55,12 +55,12 @@ export default (alat, { uSunDir, uMoonDir, uMalam, uKabut, uMendung }, denganAwa
       float sunDot = max(dot(d, uSunDir), 0.0);
 
       // gradasi vertikal langit senja Jakarta (~17.45)
-      vec3 cHorizon = vec3(0.82, 0.47, 0.45);
-      vec3 cLow     = vec3(0.86, 0.45, 0.36);
-      vec3 cPink    = vec3(0.67, 0.34, 0.48);
-      vec3 cPurple  = vec3(0.28, 0.23, 0.46);
-      vec3 cIndigo  = vec3(0.11, 0.15, 0.33);
-      vec3 cZenith  = vec3(0.04, 0.06, 0.16);
+      vec3 cHorizon = vec3(0.97, 0.69, 0.45);
+      vec3 cLow     = vec3(0.95, 0.60, 0.40);
+      vec3 cPink    = vec3(0.80, 0.50, 0.46);
+      vec3 cPurple  = vec3(0.47, 0.40, 0.56);
+      vec3 cIndigo  = vec3(0.21, 0.27, 0.47);
+      vec3 cZenith  = vec3(0.09, 0.14, 0.31);
 
       vec3 col = mix(cHorizon, cLow, smoothstep(0.0, 0.07, y));
       col = mix(col, cPink, smoothstep(0.07, 0.19, y));
@@ -88,12 +88,25 @@ export default (alat, { uSunDir, uMoonDir, uMalam, uKabut, uMendung }, denganAwa
         float fade = smoothstep(0.015, 0.14, d.y) * (1.0 - smoothstep(0.55, 0.92, d.y));
         cloud *= fade * 0.62;
 
-        vec3 cloudDark = vec3(0.24, 0.19, 0.35);
-        vec3 cloudPink = vec3(0.88, 0.47, 0.44);
-        vec3 cloudGold = vec3(1.0, 0.74, 0.46);
+        vec3 cloudDark = vec3(0.42, 0.34, 0.44);
+        vec3 cloudPink = vec3(0.93, 0.60, 0.48);
+        vec3 cloudGold = vec3(1.0, 0.82, 0.56);
         vec3 cloudLit = mix(cloudPink, cloudGold, pow(sunDot, 2.5));
         vec3 cloudCol = mix(cloudDark, cloudLit, smoothstep(0.35, 0.75, c2) * 0.7 + pow(sunDot, 3.0) * 0.35);
         col = mix(col, cloudCol, cloud);
+      }
+
+      // siang: langit biru tropis dengan awan bergumpal yang disinari dari sisi matahari
+      if (uSiang > 0.001) {
+        vec3 sg = mix(vec3(0.80, 0.88, 0.93), vec3(0.45, 0.68, 0.90), smoothstep(0.0, 0.26, y));
+        sg = mix(sg, vec3(0.17, 0.41, 0.74), smoothstep(0.22, 0.85, y));
+        sg += vec3(0.13, 0.08, 0.02) * exp(-y * 9.0) + vec3(1.0, 0.92, 0.76) * (pow(sunDot, 7.0) * 0.13 + pow(sunDot, 60.0) * 0.3 + pow(sunDot, 900.0) * 3.0);
+        if (uClouds > 0.5 && d.y > 0.01) {
+          vec2 uv = d.xz / (d.y + 0.11) * 0.8 + vec2(uTime * 0.006, 3.0); float c = fbm(uv), c2 = fbm(uv + normalize(uSunDir.xz + 1e-3) * 0.16);
+          float gumpal = smoothstep(0.47, 0.66, c) * smoothstep(0.01, 0.11, d.y);
+          sg = mix(sg, mix(vec3(0.70, 0.76, 0.84), vec3(1.0, 0.985, 0.95), clamp(0.62 + (c - c2) * 3.6, 0.0, 1.0)), gumpal * 0.9);
+        }
+        col = mix(col, sg, uSiang);
       }
 
       // malam: langit biru tua, bintang, dan bulan besar dengan bercak kawah
@@ -120,7 +133,15 @@ export default (alat, { uSunDir, uMoonDir, uMalam, uKabut, uMendung }, denganAwa
       }
 
       // mendung menutup matahari, bulan, dan bintang saat hujan
-      if (uMendung > 0.003) { vec2 um = d.xz / (max(d.y, 0.0) + 0.22); float gm = fbm(um * 0.9 + vec2(uTime * 0.03, 0.0)); vec3 awm = mix(vec3(0.40, 0.36, 0.42), vec3(0.075, 0.085, 0.13), uMalam) * (0.72 + 0.6 * gm); col = mix(col, awm, uMendung * 0.94); }
+      if (uMendung > 0.003) { vec2 um = d.xz / (max(d.y, 0.0) + 0.22); float gm = fbm(um * 0.9 + vec2(uTime * 0.03, 0.0)); vec3 awm = mix(mix(vec3(0.42, 0.37, 0.38), vec3(0.62, 0.66, 0.70), uSiang), vec3(0.075, 0.085, 0.13), uMalam) * (0.72 + 0.6 * gm); col = mix(col, awm, uMendung * 0.94); }
+
+      // gunung samar di ujung jalan
+      if (uClouds > 0.5 && d.z < 0.0 && d.y < 0.16) {
+        float az = d.x / -d.z, kaki = exp(-pow(abs(az + 0.075) / 0.13, 1.35));
+        float puncak = 0.094 * kaki + 0.05 * exp(-pow(abs(az - 0.34) / 0.22, 1.5)) + 0.014 * noise(vec2(az * 16.0, 2.0)) + 0.006 * noise(vec2(az * 60.0, 5.0));
+        vec3 gn = mix(mix(vec3(0.72, 0.47, 0.42), vec3(0.055, 0.07, 0.14), uMalam), vec3(0.53, 0.65, 0.75), uSiang);
+        gn = mix(gn, uKabut, 0.35 + 0.3 * uMendung + 0.35 * smoothstep(0.06, 0.0, d.y)); col = mix(col, gn, smoothstep(puncak + 0.0015, puncak - 0.0015, d.y) * 0.92);
+      }
 
       // menyatu halus dengan warna kabut di bawah cakrawala
       vec3 cFog = uKabut;

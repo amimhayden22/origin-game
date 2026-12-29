@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mobilHalus } from './bodi-mobil.js';
 import { TEKSTUR } from './aset/tekstur/daftar.js';
 
@@ -33,11 +34,12 @@ export function gabungGeo(daftar, pakaiUV = true) {
 // Satu bahan untuk banyak bagian: warna dari titik, kasar dan logam dari atribut aKL.
 const BAHAN = {};
 function siapkanBahan() {
-  BAHAN.polos = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 });
+  BAHAN.polos = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 1, metalness: 1, clearcoat: 0, clearcoatRoughness: 0.04 }); // clearcoat dinyalakan mesin game di preset Tinggi
   BAHAN.polos.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aKL; varying vec2 vKL;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvKL = aKL;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vKL;').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vKL.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vKL.y;')
-      .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n#ifdef USE_ENVMAP\n  radiance *= abs(vKL.x - 0.09) < 0.004 ? 0.42 : 1.0; // cat hitam K 1 tetap pekat\n#endif');
+      .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n#ifdef USE_ENVMAP\n  radiance *= abs(vKL.x - 0.09) < 0.004 ? 0.42 : 1.0; // cat hitam K 1 tetap pekat\n#endif')
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\n  material.clearcoat *= step(vKL.x, 0.3) * step(0.05, vKL.y) * (abs(vKL.x - 0.09) < 0.004 ? 0.3 : 0.6); // cuma cat mobil yang berlapis bening, bukan ban atau baju\n#endif');
   };
   BAHAN.lampu = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
 }
@@ -63,7 +65,17 @@ export class Rakit {
     if (!this.m.has(bahan)) this.m.set(bahan, []);
     this.m.get(bahan).push(g); return this;
   }
-  kotak(bahan, w, h, d, x, y, z, rx, ry, rz) { return this.tambah(bahan, new THREE.BoxGeometry(w, h, d), x, y, z, rx, ry, rz); }
+  // kotak dengan tepi tumpul; yang tipis dibiarkan siku karena tepinya tidak akan kelihatan
+  kotak(bahan, w, h, d, x, y, z, rx, ry, rz) { const t = Math.min(w, h, d); return this.tambah(bahan, t < 0.07 ? new THREE.BoxGeometry(w, h, d) : new RoundedBoxGeometry(w, h, d, 1, Math.min(0.03, t * 0.22)), x, y, z, rx, ry, rz); }
+  // kotak bersudut bulat dengan jari-jari r
+  bulat(bahan, w, h, d, x, y, z, r = 0.05, rx, ry, rz, halus = 1) { return this.tambah(bahan, new RoundedBoxGeometry(w, h, d, halus, r), x, y, z, rx, ry, rz); }
+  // batang meruncing dari titik a ke titik b dengan ujung membulat: lengan, kaki, rangka
+  ruas(bahan, a, b, r1, r2 = r1, n = 8) {
+    const p = new THREE.Vector3(...a), q = new THREE.Vector3(...b), l = p.distanceTo(q), g = new THREE.LatheGeometry([[0, -r1 * 0.9], [r1 * 0.8, -r1 * 0.5], [r1, 0], [r2, l], [r2 * 0.8, l + r2 * 0.5], [0, l + r2 * 0.9]].map(([x, y]) => new THREE.Vector2(x, y)), n);
+    return this.tambah(bahan, g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), q.sub(p).normalize())).translate(p.x, p.y, p.z));
+  }
+  // pipa melengkung lewat titik-titik
+  pipa(bahan, titik, r, ruas = 8, n = 6) { return this.tambah(bahan, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(titik.map((t) => new THREE.Vector3(...t))), ruas, r, n)); }
   roda(r, t, x, z, mewah = false) {
     const sisi = x >= 0 ? 1 : -1;
     this.tambah('ban', new THREE.CylinderGeometry(r, r, t, 20), x, r, z, 0, 0, PI / 2)
@@ -83,7 +95,7 @@ export class Rakit {
   // profil samping [depan, tinggi] ditarik selebar w
   profil(bahan, titik, w, bevel = 0.07) {
     const s = new THREE.Shape(titik.map(([a, b]) => new THREE.Vector2(a, b)));
-    const g = new THREE.ExtrudeGeometry(s, { depth: w - bevel * 2, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2 });
+    const g = new THREE.ExtrudeGeometry(s, { depth: w - bevel * 2, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 3, curveSegments: 6 });
     g.translate(0, 0, -(w - bevel * 2) / 2); g.rotateY(PI / 2);
     return this.tambah(bahan, g);
   }
@@ -114,8 +126,8 @@ export async function muatTekstur() {
   const hasil = {}; await Promise.all(Object.entries(TEKSTUR).map(async ([n, u]) => { hasil[n] = await muatGambar(n, u); })); return hasil;
 }
 
-// citra = hasil muatTekstur(), anisotropi = batas dari kartu grafis, mutu = 'lancar' atau 'tinggi'
-export function buatAlat({ citra = {}, anisotropi = 1, mutu = 'lancar' } = {}) {
+// citra = hasil muatTekstur(), anisotropi = batas dari kartu grafis, mutu = nama preset di mutu.js: 'rendah', 'sedang', atau 'tinggi'
+export function buatAlat({ citra = {}, anisotropi = 1, mutu = 'sedang' } = {}) {
   siapkanBahan();
   const tekstur = (n, warna, ax, ay, aniso = 8) => { const t = new THREE.Texture(citra[n]); t.colorSpace = warna ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(ax, ay); t.anisotropy = Math.min(aniso, anisotropi); t.needsUpdate = true; return t; };
   // Gambar pendar, sorot lampu, dan bayangan dihitung langsung sebagai data, bukan lewat kanvas 2D:
@@ -131,14 +143,14 @@ export function buatAlat({ citra = {}, anisotropi = 1, mutu = 'lancar' } = {}) {
   const beriBayang = (g) => g.traverse((m) => { if (m.isMesh && !m.material.transparent && !m.material.isMeshBasicMaterial) m.castShadow = m.receiveShadow = true; });
   const std = (color, roughness = 0.6, metalness = 0, lain = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...lain });
   // Bahan kusam yang ringan (daun, kayu, trotoar, rumput): tanpa pantulan, cahaya sekitarnya cukup satu warna
-  const uSekitar = { value: new THREE.Color() };
-  const kusam = (color, lain = {}, tambahan) => { const m = new THREE.MeshLambertMaterial({ color, ...lain }); m.onBeforeCompile = (s) => { s.uniforms.uSekitar = uSekitar; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uSekitar;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * uSekitar;'); tambahan?.(s); }; if (tambahan) m.customProgramCacheKey = () => 'daun' + tambahan.kuat; return m; };
+  const uSekitar = { value: new THREE.Color() }, uTembus = { value: new THREE.Color() }; // uTembus = cahaya matahari yang menembus daun
+  const kusam = (color, lain = {}, tambahan) => { const m = new THREE.MeshLambertMaterial({ color, ...lain }); m.onBeforeCompile = (s) => { s.uniforms.uSekitar = uSekitar; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uSekitar;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * uSekitar;'); tambahan?.(s); }; if (tambahan) m.customProgramCacheKey = () => 'daun' + tambahan.kuat + (lain.map?.image?.width ?? 0); return m; };
   const nyala = (color) => new THREE.MeshBasicMaterial({ color, toneMapped: false });
   const B = {
     ban: std('#12141c', 0.92),
     velg: std('#d6deec', 0.24, 0.92),
-    kaca: std('#090e1e', 0.05, 0.78, { envMapIntensity: 1.55 }),
-    kacaAtap: std('#060914', 0.04, 0.85, { envMapIntensity: 1.7 }),
+    kaca: std('#4b5563', 0.05, 0.95),
+    kacaAtap: std('#3a434f', 0.05, 0.95),
     gelap: std('#151926', 0.58, 0.28),
     grille: std('#0d1018', 0.42, 0.65),
     krom: std('#eef3fc', 0.12, 1.0, { envMapIntensity: 1.4 }),
@@ -147,8 +159,8 @@ export function buatAlat({ citra = {}, anisotropi = 1, mutu = 'lancar' } = {}) {
     depan: nyala('#fff7e6'),
     drl: nyala('#eaf4ff'),
     sein: nyala('#ffae2b'),
-    putih: std('#f3f5fb', 0.26, 0.16),
-    putihMewah: std('#f5f7fc', 0.16, 0.2),
+    putih: std('#e3e6ec', 0.26, 0.1),
+    putihMewah: std('#dfe3ea', 0.2, 0.12),
     biru: std('#1f4ec2', 0.26, 0.32),
     biruPol: std('#15368a', 0.22, 0.42),
     hitam: std('#0a0e1c', 0.09, 0.66),
@@ -156,7 +168,7 @@ export function buatAlat({ citra = {}, anisotropi = 1, mutu = 'lancar' } = {}) {
     rompiP: std('#d6ee36', 0.55, 0.05, { emissive: '#6f8214', emissiveIntensity: 0.25 }),
     kuningPol: std('#e2f038', 0.4, 0.1, { emissive: '#6a7812', emissiveIntensity: 0.25 }),
     sarung: std('#181c28', 0.85), sepatu: std('#14161e', 0.78), helm: std('#f3f5fb', 0.22, 0.08), helmWarga: std('#262c3d', 0.28, 0.1),
-    aspal: std('#5b6480', 0.9), merah: std('#e23b45', 0.7, 0, { side: THREE.DoubleSide }), kain: std('#ffffff', 0.7, 0, { side: THREE.DoubleSide }),
+    aspal: std('#737b83', 0.6, 0.35), merah: std('#e23b45', 0.7, 0, { side: THREE.DoubleSide }), kain: std('#ffffff', 0.7, 0, { side: THREE.DoubleSide }),
   };
   const cat = (w) => ({ ...B, cat: std(w, 0.22, 0.42, { envMapIntensity: 1.15 }) });
 
@@ -170,5 +182,5 @@ export function buatAlat({ citra = {}, anisotropi = 1, mutu = 'lancar' } = {}) {
   // Buat sekali, pakai berkali-kali: untuk bentuk, bahan, dan tulisan yang dipakai banyak salinan aset.
   const simpanan = new Map(), sekali = (kunci, buat) => { if (!simpanan.has(kunci)) simpanan.set(kunci, buat()); return simpanan.get(kunci); };
 
-  return { PI, UKURAN, mutu, acak, pilih, sekali, mergeGeometries, gabungGeo, Rakit, padatkan, mobilHalus, alis, bidang, tulisan, tekstur, alfaTex, landai, pijarTex, pijar, bayang, beriBayang, std, kusam, nyala, uSekitar, B, cat, BAHAN };
+  return { PI, UKURAN, mutu, acak, pilih, sekali, mergeGeometries, gabungGeo, Rakit, padatkan, mobilHalus, alis, bidang, tulisan, tekstur, alfaTex, landai, pijarTex, pijar, bayang, beriBayang, std, kusam, nyala, uSekitar, uTembus, B, cat, BAHAN };
 }

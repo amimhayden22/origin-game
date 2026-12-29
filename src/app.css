@@ -320,6 +320,7 @@ html { overflow-x: clip; }
 html[data-kontras="tinggi"] .lobi__gambar { opacity: .45; } html[data-kontras="tinggi"] .lobi p { color: #fff; }
 
 .awal .settings-row:has(.segmented) { flex-wrap: wrap; }
+.awal .mutu { width: 100%; } .awal .mutu button { flex: 1; min-width: 0; min-height: 44px; padding: 0 var(--space-xs); justify-content: center; }
 /* seluruh kartu jadi area klik tombolnya; jangan mengecil saat ditekan, karena area kliknya ikut menyusut */
 .kartu .btn:active:not(:disabled, [aria-disabled="true"]) { transform: none; }
 @media (min-width: 48rem) { .awal { padding: var(--space-md) var(--space-lg); } .panduan { gap: 12px; } .panduan li { grid-template-columns: 44px 1fr; } .panduan__ikon { width: 44px; height: 44px; } .panduan__ikon .icon { width: 20px; height: 20px; } }
