@@ -207,7 +207,7 @@ const FRAG_ISI = `#include <map_fragment>
       if (!lobi && gaya < 0.5) { // panel kaca buram di antara lantai
         dinding = mix(rangka, kaca * vColor.rgb * 1.3, kotakM(f, vec2(0.045, 0.05), vec2(sel.x - 0.045, 0.7), w)); tepi = rangka; gLogam = 0.75; gKasar = 0.3; }
       if (uSiang > 0.01) { // siang: kaca memantulkan langit, makin serong makin terang
-        vec3 R = reflect(V, normalize(N + gT * (r1 - 0.5) * 0.06 + vec3(0.0, (r2 - 0.5) * 0.06, 0.0))); float fr = 0.16 + 0.84 * pow(1.0 - r.z, 3.0);
+        vec3 R = reflect(V, normalize(N + gT * (r1 - 0.5) * 0.06 + vec3(0.0, (r2 - 0.5) * 0.06, 0.0))); float fr = 0.16 + 0.84 * pow(max(0.0, 1.0 - r.z), 3.0);
         vec3 lgt = mix(vec3(0.78, 0.84, 0.88), vec3(0.30, 0.50, 0.76), smoothstep(-0.05, 0.75, R.y)) * mix(0.35, 1.0, smoothstep(-0.12, 0.2, R.y + de(R.xz * 5.0 + bibit) * 0.16 - 0.08));
         pij += lgt * fr * buka * uSiang * (1.0 - 0.6 * tirai) * (lobi ? 1.05 : 1.25); }
       hasil = mix(dinding, tepi, buk); hasil = mix(hasil, mix(isi, rangka, kusen), kc);

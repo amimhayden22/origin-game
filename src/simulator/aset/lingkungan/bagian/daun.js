@@ -25,7 +25,7 @@ export function bahanDaun(alat, warna, lain = {}, kuat = 0.045) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform vec3 uTembus; uniform float uHalus;')
       // dari jauh daunnya tetap rimbun, tidak menipis karena gambarnya mengecil
-      .replace('#include <alphatest_fragment>', `{ vec2 du = vMapUv * ${px.toFixed(1)}; float lod = max(0.0, 0.5 * log2(max(dot(dFdx(du), dFdx(du)), dot(dFdy(du), dFdy(du))))); diffuseColor.a *= 1.0 + lod * 0.28; }\n#include <alphatest_fragment>\n  if (uHalus < 0.5) { if (diffuseColor.a < 0.5) discard; diffuseColor.a = 1.0; } // tanpa penghalus tepi, sisi daun dipotong tegas supaya tidak berbintik putih`)
+      .replace('#include <alphatest_fragment>', `{ vec2 du = vMapUv * ${px.toFixed(1)}; float lod = max(0.0, 0.5 * log2(max(1e-6, max(dot(dFdx(du), dFdx(du)), dot(dFdy(du), dFdy(du)))))); diffuseColor.a *= 1.0 + lod * 0.28; }\n#include <alphatest_fragment>\n  if (uHalus < 0.5) { if (diffuseColor.a < 0.5) discard; diffuseColor.a = 1.0; } // tanpa penghalus tepi, sisi daun dipotong tegas supaya tidak berbintik putih`)
       // arah cahaya dari gumpalannya, sama untuk sisi depan dan belakang lembar
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize(vNormal);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * uTembus * vec3(1.05, 1.0, 0.45);');

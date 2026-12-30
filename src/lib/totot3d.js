@@ -417,7 +417,7 @@ export function buatPanggung(canvas, { gambar: citra, mutu = 'sedang', saatTurun
     ukuran(); if (!lebar) return;
     // Kalau perangkatnya kewalahan: kecilkan resolusi dulu, lalu turun satu preset.
     if (dt > 0 && dt < 200 && ++hit > 0 && turun >= 0) {
-      lama += dt;
+      lama += Math.min(dt, 45); // satu sendatan sesaat (notifikasi, tangkapan layar) tidak dihitung sebagai HP lemot
       if (hit === 50) {
         const rata = lama / hit, pasang = (v) => { dpr = v; pasangUkuran(); hit = -15; }; lama = hit = 0;
         if (rata > 20) {

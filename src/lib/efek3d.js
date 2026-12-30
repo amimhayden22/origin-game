@@ -45,12 +45,12 @@ export function bahanJalan({ aspal, data }, uGulir, uMalam, uKabut) {
         if (uPantulK * gB > 0.004) {
           vec2 sc = vC.xy / vC.w + gN.xz * vec2(0.035, 0.05); float lod = mix(3.6, 0.3, gGen), rg = mix(0.026, 0.003, gGen); vec3 pt = vec3(0.0);
           for (int i = -3; i <= 3; i++) pt += textureLod(uPantul, sc + vec2(0.0, float(i) * rg), lod).rgb; pt *= 1.12 / 7.0;
-          float ck = max(dot(normalize(cameraPosition - vD), vec3(0.0, 1.0, 0.0)), 0.0), fr = pow(1.0 - ck, 3.0);
+          float ck = max(dot(normalize(cameraPosition - vD), vec3(0.0, 1.0, 0.0)), 0.0), fr = pow(max(0.0, 1.0 - ck), 3.0);
           float kk = uPantulK * gB * min(0.92, mix(0.30 + 0.46 * fr, mix(0.26, 0.50, uBasah) + 0.60 * fr, gGen));
           gl_FragColor.rgb = gl_FragColor.rgb * (1.0 - kk * 0.72) + pt * kk;
         } else if (gGen > 0.02 && uPantulK < 0.5) { // tanpa cermin: siluet gedung, pohon, dan langit di genangan dihitung dari letak jalannya
           vec3 V = normalize(vD - cameraPosition), R = reflect(V, gN); R.y = max(abs(R.y), 0.02); float sisi = sign(R.x + 1e-4), ax = max(abs(R.x), 0.015), gl = uGulir * 20.0;
-          float tg = (22.7 - sisi * vD.x) / ax, tp = (12.6 - sisi * vD.x) / ax, zg = floor((vD.z + R.z * tg - gl) / 11.0), zp = vD.z + R.z * tp - gl, yp = tp * R.y, fr = pow(1.0 - R.y, 3.0);
+          float tg = (22.7 - sisi * vD.x) / ax, tp = (12.6 - sisi * vD.x) / ax, zg = floor((vD.z + R.z * tg - gl) / 11.0), zp = vD.z + R.z * tp - gl, yp = tp * R.y, fr = pow(max(0.0, 1.0 - R.y), 3.0);
           vec3 pt = mix(mix(uKabutJ * 0.55, uKabutJ * mix(0.62, 0.42, acJ(zg + sisi * 7.0)), 0.6), mix(uKabutJ, uPuncak, smoothstep(0.0, 0.75, R.y)), smoothstep(-1.5, 1.5, tg * R.y - 20.0 - 26.0 * acJ(zg + sisi * 3.0)));
           float pn = smoothstep(0.15, 0.5, 1.0 - length(vec2((fract(zp / 10.0) - 0.5) * 3.4, (yp - 5.2) / 2.9))); pt = mix(pt, vec3(0.16, 0.24, 0.10) * (0.35 + uKabutJ), pn * 0.85);
           float kk = gGen * min(0.92, mix(0.30, 0.50, uBasah) + 0.60 * fr); gl_FragColor.rgb = gl_FragColor.rgb * (1.0 - kk * 0.72) + pt * kk;
@@ -107,11 +107,12 @@ export function buatKilau(MAKS, un) {
 }
 
 // ===== kerucut cahaya di bawah lampu jalan dan debu yang melayang =====
+// Dengan penghalus tepi, nilai varying di pinggir segitiga bisa meleset sedikit ke bawah 0. pow() dari angka minus hasilnya rusak (NaN) di iPhone, jadi wajib dijepit dulu.
 export function bahanSorotKabut(uKuat) {
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uKuat },
     vertexShader: `varying float vH, vT, vD; void main() { mat4 mm = modelMatrix * instanceMatrix; vec4 w = mm * vec4(position, 1.0); vD = smoothstep(9.0, 26.0, distance((mm * vec4(0.0, 0.0, 0.0, 1.0)).xyz, cameraPosition)); vec3 n = normalize(mat3(mm) * normal); vH = uv.y; vT = abs(dot(n, normalize(cameraPosition - w.xyz))); gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `uniform float uKuat; varying float vH, vT, vD; void main() { float a = mix(0.12, 1.0, vD) * pow(vT, 2.2) * (0.08 + 0.92 * vH * vH) * smoothstep(0.0, 0.12, vH); gl_FragColor = vec4(vec3(1.0, 0.76, 0.45) * a * uKuat, 1.0); }`,
+    fragmentShader: `uniform float uKuat; varying float vH, vT, vD; void main() { float a = mix(0.12, 1.0, vD) * pow(clamp(vT, 0.0, 1.0), 2.2) * (0.08 + 0.92 * vH * vH) * smoothstep(0.0, 0.12, vH); gl_FragColor = vec4(vec3(1.0, 0.76, 0.45) * a * uKuat, 1.0); }`,
   });
 }
 // ===== berkas matahari di sela tajuk pohon: lembar cahaya lembut yang miring mengikuti arah matahari, satu draw call =====
@@ -124,7 +125,7 @@ export function buatBerkas(uArah) {
       void main() { vec3 ar = normalize(vec3(uArah.x, max(uArah.y, 0.3), uArah.z)), kaki = vec3(aB.x, 0.0, mod(aB.y + uZ, 120.0) - 106.0); float t = position.y + 0.5; vec3 p = kaki + ar * t * min(15.0, 8.5 / ar.y);
         p += normalize(cross(ar, cameraPosition - p)) * position.x * aB.z * (1.35 - 0.5 * t); v = vec2(position.x * 2.0, t); float jr = distance(p, cameraPosition);
         vA = smoothstep(4.0, 13.0, jr) * (1.0 - smoothstep(60.0, 104.0, jr)) * (0.45 + 0.55 * aB.w) * (0.8 + 0.2 * sin(uT * 0.6 + aB.w * 30.0)); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`,
-    fragmentShader: `uniform vec3 uWarna; uniform float uKuat; varying vec2 v; varying float vA; void main() { float x = 1.0 - v.x * v.x; gl_FragColor = vec4(uWarna * uKuat * vA * x * x * smoothstep(0.0, 0.35, v.y) * (1.0 - smoothstep(0.62, 1.0, v.y)), 1.0); }` }));
+    fragmentShader: `uniform vec3 uWarna; uniform float uKuat; varying vec2 v; varying float vA; void main() { float x = max(0.0, 1.0 - v.x * v.x); gl_FragColor = vec4(uWarna * uKuat * vA * x * x * smoothstep(0.0, 0.35, v.y) * (1.0 - smoothstep(0.62, 1.0, v.y)), 1.0); }` }));
   m.frustumCulled = false; m.renderOrder = 5; return { mesh: m, un };
 }
 export function buatDebu(uMalam) {
@@ -147,6 +148,12 @@ const GRADASI = [
   { gelap: [0.86, 0.97, 1.18], terang: [1.06, 1.005, 0.93], jenuh: 1.06, kontras: 0.34, redam: 0.58 }, // malam: bayangan biru, lampu hangat
 ];
 
+// Satu piksel rusak (NaN, tak terhingga, atau raksasa) akan dibesarkan bloom jadi bintang putih, jadi disaring sebelum dipakai.
+// Lampu paling terang di game nilainya sekitar 6, jadi yang di atas 16 pasti bukan cahaya sungguhan.
+// Diperiksa lewat bit-nya, karena sebagian HP mengabaikan isnan().
+const SEHAT = `bool rusak(vec3 c) { return any(equal(floatBitsToUint(c) & uvec3(0x7f800000u), uvec3(0x7f800000u))) || max(c.r, max(c.g, c.b)) > 16.0; }
+    vec3 sehat(vec3 c) { return rusak(c) ? vec3(0.0) : clamp(c, 0.0, 8.0); }`;
+
 // ===== efek kamera: bloom khusus benda menyala, berkas dari matahari, blur saat ngebut, color grading =====
 export function buatLensa(r, { mulai = 2, tingkat = 5, sinar = 28, blur = 9 }, msaa = 4) {
   const hdr = r.extensions.has('EXT_color_buffer_float') || r.extensions.has('EXT_color_buffer_half_float'), jenis = hdr ? { type: THREE.HalfFloatType } : {};
@@ -155,7 +162,8 @@ export function buatLensa(r, { mulai = 2, tingkat = 5, sinar = 28, blur = 9 }, m
   const bahan = (fragmentShader, uniforms, lain = {}) => new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, vertexShader: JENDELA, fragmentShader, uniforms, ...lain });
   // ambang.x = mulai diambil, ambang.y = diambil penuh. Dengan HDR ambangnya di atas putih, jadi hanya lampu, strobo, jendela menyala, matahari, dan bulan yang lolos.
   const bTurun = bahan(`uniform sampler2D t; uniform vec2 px, ambang; varying vec2 u;
-    vec3 a(vec2 o) { return texture2D(t, u + o * px).rgb; }
+    ${SEHAT}
+    vec3 a(vec2 o) { vec3 c = texture2D(t, u + o * px).rgb; return ambang.x > 0.0 ? sehat(c) : c; }
     void main() { vec3 c = a(vec2(0.0)) * 0.25 + (a(vec2(1.0, 1.0)) + a(vec2(-1.0, 1.0)) + a(vec2(1.0, -1.0)) + a(vec2(-1.0, -1.0))) * 0.125 + (a(vec2(2.0, 0.0)) + a(vec2(-2.0, 0.0)) + a(vec2(0.0, 2.0)) + a(vec2(0.0, -2.0))) * 0.0625;
       if (ambang.x > 0.0) { float k = max(c.r, max(c.g, c.b)); c = min(c * smoothstep(ambang.x, ambang.y, k), 1.8); } gl_FragColor = vec4(c, 1.0); }`, { t: { value: null }, px: { value: new THREE.Vector2() }, ambang: { value: new THREE.Vector2() } });
   const bNaik = bahan(`uniform sampler2D t; uniform vec2 px; uniform float kuat; varying vec2 u;
@@ -166,11 +174,13 @@ export function buatLensa(r, { mulai = 2, tingkat = 5, sinar = 28, blur = 9 }, m
     void main() { vec2 d = (surya - u) * ${(0.92 / sinar).toFixed(5)}, q = u; vec3 c = vec3(0.0); float w = 1.0;
       for (int i = 0; i < ${sinar}; i++) { q += d; vec2 j = (q - surya) * vec2(lebar, 1.0); c += min(texture2D(t, q).rgb, 1.6) * w * smoothstep(0.42, 0.04, length(j)); w *= ${(sinar > 20 ? 0.955 : 0.925).toFixed(3)}; } gl_FragColor = vec4(c / ${(sinar * 0.5).toFixed(1)}, 1.0); }`, { t: { value: null }, surya: { value: new THREE.Vector2(0.5, 0.6) }, lebar: { value: 1 } });
   const bAkhir = bahan(`uniform sampler2D t, b, s; uniform float laju, waktu, tegak, pendar, gelapTepi, kSinar, jenuh, kontras, redam; uniform vec2 pusat; uniform vec3 wSinar, wGelap, wTerang; varying vec2 u;
+    ${SEHAT}
+    vec3 gbr(vec2 q) { vec3 c = texture2D(t, q).rgb; if (rusak(c)) { vec2 g = 3.0 / vec2(textureSize(t, 0)); c = texture2D(t, q + vec2(g.x, 0.0)).rgb; if (rusak(c)) c = texture2D(t, q - vec2(g.x, g.y)).rgb; } return min(sehat(c), 1.0); } // piksel rusak diganti tetangganya
     void main() { vec2 p = u - pusat; float j = length(p * vec2(mix(1.0, 0.85, tegak), p.y < 0.0 ? 0.42 : 0.9)); // mobil di tengah bawah tetap tajam
       float k = laju * smoothstep(0.24, 0.72, j); vec3 c;
       if (k > 0.004) { float g = fract(sin(dot(gl_FragCoord.xy, vec2(12.99, 78.23))) * 43758.5); c = vec3(0.0); for (int i = 0; i < ${blur}; i++) { float s = (float(i) + g) / ${blur.toFixed(1)}; vec2 q = u - p * k * 0.085 * s;
-        ${blur > 6 ? 'c += min(vec3(texture2D(t, q + p * k * 0.006).r, texture2D(t, q).g, texture2D(t, q - p * k * 0.006).b), 1.0);' : 'c += min(texture2D(t, q).rgb, 1.0);'} } c /= ${blur.toFixed(1)}; }
-      else c = min(texture2D(t, u).rgb, 1.0);
+        ${blur > 6 ? 'c += vec3(gbr(q + p * k * 0.006).r, gbr(q).g, gbr(q - p * k * 0.006).b);' : 'c += gbr(q);'} } c /= ${blur.toFixed(1)}; }
+      else c = gbr(u);
       c = 1.0 - (1.0 - c) * (1.0 - min(texture2D(b, u).rgb * pendar, 0.94)); if (kSinar > 0.002) c = 1.0 - (1.0 - c) * (1.0 - min(texture2D(s, u).rgb * wSinar * kSinar, 0.8));
       c.g -= max(0.0, c.g - max(c.r, c.b)) * redam; // makin gelap, hijau daun makin redup
       float l = dot(c, vec3(0.299, 0.587, 0.114)); c *= mix(wGelap, wTerang, smoothstep(0.08, 0.72, l)); // bayangan dan terang diwarnai terpisah
@@ -204,6 +214,6 @@ export function buatHujan(maks = 1000) {
       void main() { vec3 q = vec3((aS.x - 0.5) * 34.0, mod(aS.y * 17.0 - uT * (15.0 + aS.w * 5.0), 17.0), mod(aS.z * 44.0 + uZ, 44.0) - 40.0); q.x += cameraPosition.x; q.z += cameraPosition.z - 1.5; vec3 arah = normalize(vec3(0.06, -1.0, 0.10 + uL * 0.5));
         q += arah * position.y * (0.8 + aS.w * 0.9); vec3 kel = normalize(cross(arah, normalize(cameraPosition - q))); vec4 p = viewMatrix * vec4(q, 1.0); float jr = -p.z; p = viewMatrix * vec4(q + kel * position.x * (0.011 + jr * 0.0019), 1.0);
         v = position.xy * 2.0; vA = smoothstep(1.2, 4.0, jr) * (1.0 - smoothstep(24.0, 42.0, jr)) * (0.5 + 0.5 * aS.w); gl_Position = projectionMatrix * p; }`,
-    fragmentShader: `uniform float uK; varying float vA; varying vec2 v; void main() { gl_FragColor = vec4(0.78, 0.85, 0.96, uK * vA * (1.0 - abs(v.x)) * (1.0 - v.y * v.y) * 1.05); }` }));
+    fragmentShader: `uniform float uK; varying float vA; varying vec2 v; void main() { gl_FragColor = vec4(0.78, 0.85, 0.96, uK * vA * max(0.0, 1.0 - abs(v.x)) * max(0.0, 1.0 - v.y * v.y) * 1.05); }` }));
   m.frustumCulled = false; m.visible = false; m.renderOrder = 7; return { mesh: m, un, banyak(n) { g.instanceCount = Math.min(maks, n); } };
 }
