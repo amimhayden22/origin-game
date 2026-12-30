@@ -8,9 +8,9 @@ export const anginPohon = (alat) => alat.sekali('anginPohon', () => ({ value: 0 
 
 // Bahan daun yang bergoyang dan tembus cahaya. kuat = seberapa jauh goyangannya, makin tinggi letak daunnya makin jauh.
 export function bahanDaun(alat, warna, lain = {}, kuat = 0.045) {
-  const { kusam, uTembus, mutu } = alat, uAnginPohon = anginPohon(alat), px = lain.map?.image?.width || 512;
+  const { kusam, uTembus, uHalus, mutu } = alat, uAnginPohon = anginPohon(alat), px = lain.map?.image?.width || 512;
   const ubah = (shader) => {
-    shader.uniforms.uWindTime = uAnginPohon; shader.uniforms.uTembus = uTembus;
+    shader.uniforms.uWindTime = uAnginPohon; shader.uniforms.uTembus = uTembus; shader.uniforms.uHalus = uHalus;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\nuniform float uWindTime;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -23,9 +23,9 @@ export function bahanDaun(alat, warna, lain = {}, kuat = 0.045) {
         transformed.x += sin(ph) * amp + sin(uWindTime * 3.1 + position.x * 3.0 + position.z * 2.0) * amp * 0.16;
         transformed.z += cos(ph * 0.82) * amp * 0.65;`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uTembus;')
+      .replace('#include <common>', '#include <common>\nuniform vec3 uTembus; uniform float uHalus;')
       // dari jauh daunnya tetap rimbun, tidak menipis karena gambarnya mengecil
-      .replace('#include <alphatest_fragment>', `{ vec2 du = vMapUv * ${px.toFixed(1)}; float lod = max(0.0, 0.5 * log2(max(dot(dFdx(du), dFdx(du)), dot(dFdy(du), dFdy(du))))); diffuseColor.a *= 1.0 + lod * 0.28; }\n#include <alphatest_fragment>`)
+      .replace('#include <alphatest_fragment>', `{ vec2 du = vMapUv * ${px.toFixed(1)}; float lod = max(0.0, 0.5 * log2(max(dot(dFdx(du), dFdx(du)), dot(dFdy(du), dFdy(du))))); diffuseColor.a *= 1.0 + lod * 0.28; }\n#include <alphatest_fragment>\n  if (uHalus < 0.5) { if (diffuseColor.a < 0.5) discard; diffuseColor.a = 1.0; } // tanpa penghalus tepi, sisi daun dipotong tegas supaya tidak berbintik putih`)
       // arah cahaya dari gumpalannya, sama untuk sisi depan dan belakang lembar
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize(vNormal);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * uTembus * vec3(1.05, 1.0, 0.45);');
@@ -34,7 +34,7 @@ export function bahanDaun(alat, warna, lain = {}, kuat = 0.045) {
 }
 
 export const bahanKayu = (alat) => alat.sekali('bahanKayu', () => {
-  const { acak, bidang, kusam } = alat;
+  const { acak, bidang, kusam, timbul } = alat;
   const t = bidang(128, 256, (x, w, h) => {
     x.fillStyle = '#7a6552'; x.fillRect(0, 0, w, h);
     for (let i = 0; i < 420; i++) {
@@ -44,7 +44,7 @@ export const bahanKayu = (alat) => alat.sekali('bahanKayu', () => {
     for (let i = 0; i < 26; i++) { x.fillStyle = 'rgba(112,124,84,0.20)'; x.beginPath(); x.ellipse(Math.random() * w, Math.random() * h, acak(5, 16), acak(8, 26), 0, 0, 7); x.fill(); } // lumut
   });
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  return kusam('#ffffff', { map: t });
+  return kusam('#ffffff', { map: t, normalMap: timbul(t.image, { kuat: 3.5 }) });
 });
 
 // Ubah gambar kanvas yang tembus pandang jadi tekstur data. Piksel kosongnya diberi warna daun supaya tepinya tidak bergaris hitam

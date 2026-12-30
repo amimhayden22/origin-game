@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { bantu } from './tempo.js';
-import { bahanJalan, bahanSorotKabut, buatCermin, buatDebu, buatHujan, buatKilau, buatLensa } from './efek3d.js';
+import { bahanJalan, bahanSorotKabut, buatBerkas, buatCermin, buatDebu, buatHujan, buatKilau, buatLensa } from './efek3d.js';
 import { buatHari, waktuDi } from './hari3d.js';
 import { UKURAN, acak, buatAlat, pilih } from '../simulator/alat.js';
 import { MUTU, URUTAN } from '../simulator/mutu.js';
-import { air, asasin as buatAsasin, bahanLangit as buatBahanLangit, kerb as buatKerb, lampuJalan, LALU_LINTAS, mobilPatwal, mobilPejabat, motorPatwal, papanJalan, perabotJalan, pejabat as buatPejabat, pejabatAtap, pejalanKaki, pelataran, petir as buatPetir, pohonAngsana, pohonPalem, pohonTrembesi, anginPohon, poster, bahanPoster, rumput, sandal, semak, telur, tomat, trotoar, warga as buatWarga, WARNA_BARANG, buatKota } from '../simulator/aset/index.js';
+import { air, asasin as buatAsasin, bahanLangit as buatBahanLangit, burung as buatBurung, daunGugur, kerb as buatKerb, lampuJalan, LALU_LINTAS, mobilPatwal, mobilPejabat, motorPatwal, papanJalan, perabotJalan, pejabat as buatPejabat, pejabatAtap, pejalanKaki, pelataran, petir as buatPetir, pohonAngsana, pohonPalem, pohonTrembesi, anginPohon, poster, bahanPoster, rumput, sandal, semak, telur, tomat, trotoar, warga as buatWarga, WARNA_BARANG, buatKota } from '../simulator/aset/index.js';
 
 export { muatTekstur } from '../simulator/alat.js';
 
@@ -16,11 +16,11 @@ const { BAHU, POTONG } = UKURAN, JUMLAH = 5;
 const PI = Math.PI;
 
 export function buatPanggung(canvas, { gambar: citra, mutu = 'sedang', saatTurun } = {}) {
-  const r = new THREE.WebGLRenderer({ canvas, antialias: mutu !== 'rendah', powerPreference: 'high-performance' });
+  const r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.08; r.outputColorSpace = THREE.SRGBColorSpace;
   r.shadowMap.type = THREE.PCFShadowMap;
-  const alat = buatAlat({ citra, anisotropi: r.capabilities.getMaxAnisotropy(), mutu }), { alfaTex, landai, pijarTex, pijar, tekstur, std, kusam, uSekitar, uTembus, beriBayang, BAHAN } = alat;
-  const adegan = new THREE.Scene(), kam = new THREE.PerspectiveCamera(58, 1, 0.3, 420);
+  const alat = buatAlat({ citra, anisotropi: r.capabilities.getMaxAnisotropy(), mutu }), { alfaTex, landai, pijarTex, pijar, tekstur, std, kusam, uSekitar, uTembus, uHalus, beriBayang, BAHAN } = alat;
+  const adegan = new THREE.Scene(), kam = new THREE.PerspectiveCamera(58, 1, 0.3, 420); kam.layers.enable(1);
   adegan.fog = new THREE.FogExp2('#c3d3dd', 0.004);
 
   let mutuKini = MUTU[mutu] ? mutu : 'sedang', P = MUTU[mutuKini]; // preset grafik yang sedang dipakai
@@ -29,7 +29,7 @@ export function buatPanggung(canvas, { gambar: citra, mutu = 'sedang', saatTurun
   const hariKini = buatHari(), arahSurya = new THREE.Vector3(0, 1, 0), arahBulan = new THREE.Vector3(0, 0, -1);
   // uSiang 1 = siang, 0 = senja; uMalam 0 = senja, 1 = malam; dipakai bersama oleh langit, gedung, dan cahaya
   const uMendung = { value: 0 }, uSiang = { value: 1 }, uMalam = { value: 0 }, uKabut = { value: new THREE.Vector3() };
-  const nilaiLangit = { uSunDir: { value: arahSurya }, uMoonDir: { value: arahBulan }, uSiang, uMalam, uKabut, uMendung };
+  const nilaiLangit = { uSunDir: { value: arahSurya }, uMoonDir: { value: arahBulan }, uSiang, uMalam, uKabut, uMendung }, uNyala = { value: 1 }; // uNyala > 1 = benda menyala boleh lebih terang dari putih, supaya tertangkap bloom
   const bahanLangit = buatBahanLangit(alat, nilaiLangit);
   const langit = new THREE.Mesh(new THREE.SphereGeometry(380, 32, 20), bahanLangit);
   adegan.add(langit);
@@ -96,7 +96,7 @@ export function buatPanggung(canvas, { gambar: citra, mutu = 'sedang', saatTurun
   const genang = ['#ff2f45', '#2f7bff'].map((c, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(15, 20), new THREE.MeshBasicMaterial({ map: pijarTex, color: c, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })); m.rotation.x = -PI / 2; m.position.set(i ? 3 : -3, 0.04, 0); adegan.add(m); return m; });
 
   // ===== jalan dan kota =====
-  const uGulir = { value: 0 }, jalanB = bahanJalan({ aspal: tekstur('aspal', true, 1, 1, { rendah: 2, sedang: 6 }[mutu] ?? 16), data: tekstur('data', false, 1, 1, { rendah: 1, sedang: 2 }[mutu] ?? 8) }, uGulir, uMalam);
+  const uGulir = { value: 0 }, jalanB = bahanJalan({ aspal: tekstur('aspal', true, 1, 1, { rendah: 2, sedang: 6 }[mutu] ?? 16), data: tekstur('data', false, 1, 1, { rendah: 1, sedang: 2 }[mutu] ?? 8) }, uGulir, uMalam, uKabut);
   const jalan = new THREE.Mesh(new THREE.PlaneGeometry(BAHU * 2, 300), jalanB.bahan); jalan.rotation.x = -PI / 2; jalan.position.z = -125; jalan.receiveShadow = true; adegan.add(jalan);
   // kilau lampu di aspal basah (Rendah dan Sedang) atau pantulan cermin sungguhan (Tinggi)
   const kilau = buatKilau(72, jalanB.un); adegan.add(kilau.mesh);
@@ -104,9 +104,11 @@ export function buatPanggung(canvas, { gambar: citra, mutu = 'sedang', saatTurun
   const tanah = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), kusam('#39445a')); tanah.rotation.x = -PI / 2; tanah.position.set(0, -0.06, -120); adegan.add(tanah);
 
   // ===== gedung dan pohon =====
-  const isiKota = buatKota(BAHU + 15.5, uMalam, tekstur('dinding', false, 1, 1, 1), uSiang);
+  const isiKota = buatKota(BAHU + 15.5, uMalam, tekstur('dinding', false, 1, 1, 1), uSiang, uNyala);
 
-  const POHON = { trembesi: pohonTrembesi(alat), angsana: pohonAngsana(alat), palem: pohonPalem(alat) }, SEMAK = semak(alat), uAnginPohon = anginPohon(alat);
+  const POHON = { trembesi: pohonTrembesi(alat), angsana: pohonAngsana(alat), palem: pohonPalem(alat) }, SEMAK = semak(alat), GUGUR = daunGugur(alat), kawanan = buatBurung(alat), uAnginPohon = anginPohon(alat);
+
+  adegan.add(GUGUR.jatuh.mesh, kawanan.mesh);
 
   // Orang yang tidak kelihatan tidak perlu dihitung letaknya tiap frame.
   const hemat = (g) => { const asli = g.updateMatrixWorld; g.updateMatrixWorld = function (paksa) { if (this.visible) asli.call(this, paksa); }; return g; };
@@ -131,6 +133,7 @@ export function buatPanggung(canvas, { gambar: citra, mutu = 'sedang', saatTurun
       g.rotation.y = arahJalan > 0 ? PI : 0;
     }
 
+    g.traverse((c) => c.layers.set(1)); // tidak ikut di pantulan genangan
     const info = {
       g, badan, kepalaG, kakiL, kakiR, lututL, lututR, lenganL, lenganR, kilat,
       peran, arahJalan, kecepatan: acak(1.05, 1.45), bagian: peran === 'foto' ? 0 : ((npcTrotoar.length * 7) % 10) / 10,
@@ -255,20 +258,24 @@ export function buatPanggung(canvas, { gambar: citra, mutu = 'sedang', saatTurun
 
   const LAJUR = [trotoar(alat), buatKerb(alat), rumput(alat), pelataran(alat)], LAMPU = lampuJalan(alat);
   const uSorot = { value: 0 }, bahanKerucut = bahanSorotKabut(uSorot), geoKerucut = new THREE.CylinderGeometry(0.22, 3.4, 6.2, 20, 1, true).translate(0, -3.1, 0), kerucut = [];
+  // sorot lampu depan yang tampak di udara malam
+  const geoSinar = new THREE.CylinderGeometry(0.1, 1.15, 9, 14, 1, true).translate(0, -4.5, 0).rotateX(PI / 2 - 0.045), sinarDepan = [[vip, 0.72, 0.72, -2.55, 2], [patwal[0], 0, 0.95, -0.95, 1], [patwal[1], 0, 0.95, -0.95, 1]].map(([m, x, y, z, n]) => { const q = new THREE.InstancedMesh(geoSinar, bahanKerucut, n); for (let i = 0; i < n; i++) q.setMatrixAt(i, new THREE.Matrix4().makeTranslation(n > 1 ? (i ? x : -x) : 0, y, z)); q.renderOrder = 5; m.add(q); return q; });
+  const berkas = buatBerkas(nilaiLangit.uSunDir); adegan.add(berkas.mesh);
   // lampu jalan: pendar dan genangan cahayanya makin terang saat malam
   const bahanPendar = new THREE.SpriteMaterial({ map: pijarTex, color: '#ffcf8f', transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false });
   const bahanGenang = new THREE.MeshBasicMaterial({ map: pijarTex, color: '#ffbd70', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }), geoGenang = new THREE.PlaneGeometry(19, 25).rotateX(-PI / 2);
   const o = new THREE.Object3D();
-  const banyak = (geo, mat, daftar) => { const m = new THREE.InstancedMesh(geo, mat, daftar.length); daftar.forEach(([x, y, z, sx = 1, sy = sx, sz = sx, ry = 0], i) => { o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.rotation.set(0, ry, 0); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); return m; };
+  const banyak = (geo, mat, daftar, miring = 0) => { const m = new THREE.InstancedMesh(geo, mat, daftar.length); daftar.forEach(([x, y, z, sx = 1, sy = sx, sz = sx, ry = 0], i) => { o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.rotation.set(0, ry, 0); if (miring) { o.rotation.x = Math.sin(ry * 7) * miring; o.rotation.z = Math.cos(ry * 5) * miring; } o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); o.rotation.set(0, 0, 0); return m; };
 
   const bekukan = (g) => g.children.forEach((c) => { c.updateMatrix(); c.matrixAutoUpdate = false; }); // bagian yang tidak bergerak sendiri
   const warnaT = new THREE.Color(), warnai = (m, n, beda, bunga = 0) => { for (let i = 0; i < n; i++) { const k = acak(1 - beda, 1 + beda); if (Math.random() < bunga) warnaT.setRGB(...pilih([[1.5, 0.62, 0.95], [1.5, 1.1, 0.5], [1.45, 0.7, 0.55]])); else warnaT.setRGB(k * acak(0.94, 1.12), k, k * acak(0.85, 1.05)); m.setColorAt(i, warnaT); } }, semakB = [];
   const pepohonan = []; // supaya preset Rendah bisa menggambar lebih sedikit
+  const rumpunB = [], pendarL = [], gugurB = [], permukaanB = []; // rumpun rumput dan daun gugur per potongan, dan tanah yang bahannya diganti di preset Rendah
   const potongan = Array.from({ length: JUMLAH }, (_, n) => {
     const g = new THREE.Group();
     const pTrembesi = [], pAngsana = [], pPalem = [];
     const ti = [], la = [], gn = [];
-    for (const { geo, bahan, geoJauh } of LAJUR) { const m = new THREE.Mesh(geo, bahan); if (geoJauh) g.userData.rumput = { m, geo, geoJauh }; m.receiveShadow = geo === LAJUR[0].geo || geo === LAJUR[2].geo; g.add(m); }
+    for (const { geo, bahan } of LAJUR) { const m = new THREE.Mesh(geo, bahan); m.receiveShadow = true; m.layers.set(1); g.add(m); if (bahan.userData.ringan) permukaanB.push({ m, penuh: bahan, ringan: bahan.userData.ringan }); }
 
     for (const a of [-1, 1]) {
       // NPC orang di trotoar: 1 memfoto, 1 acuh, 1 jalan sambil dengerin musik per sisi per potongan
@@ -294,23 +301,30 @@ export function buatPanggung(canvas, { gambar: citra, mutu = 'sedang', saatTurun
       for (let i = 0; i < 2; i++) {
         const z = -POTONG / 2 + 15 + i * 30;
         ti.push([a * (BAHU + 0.7), 0, z, 1, 1, 1, a > 0 ? 0 : PI]); la.push([a * (BAHU - 1), 6.35, z]);
-        const p = new THREE.Sprite(bahanPendar); p.scale.setScalar(3.6); p.position.set(a * (BAHU - 1), 6.2, z); g.add(p); gn.push([a * (BAHU - 1.6), 0.18, z]);
+        const p = new THREE.Sprite(bahanPendar); p.scale.setScalar(3.6); pendarL.push(p); p.position.set(a * (BAHU - 1), 6.2, z); g.add(p); gn.push([a * (BAHU - 1.6), 0.18, z]);
       }
     }
 
-    for (const [p, daftar] of [[POHON.trembesi, pTrembesi], [POHON.angsana, pAngsana], [POHON.palem, pPalem]]) if (daftar.length) { daftar.sort(() => Math.random() - 0.5); for (const m of [banyak(p.batang, p.bahanBatang, daftar), banyak(p.daun, p.bahanDaun, daftar)]) { m.userData.penuh = daftar.length; pepohonan.push(m); g.add(m); if (m.material === p.bahanDaun) warnai(m, daftar.length, 0.16); } }
+    for (const [p, daftar] of [[POHON.trembesi, pTrembesi], [POHON.angsana, pAngsana], [POHON.palem, pPalem]]) if (daftar.length) { daftar.sort(() => Math.random() - 0.5); for (const m of [banyak(p.batang, p.bahanBatang, daftar, 0.045), banyak(p.daun, p.bahanDaun, daftar, 0.045)]) { m.userData.penuh = daftar.length; pepohonan.push(m); g.add(m); if (m.material === p.bahanDaun) warnai(m, daftar.length, 0.16); } }
+    { // rumpun rumput: lebih rapat di dekat trotoar, ukuran dan warnanya diacak
+      const d = []; for (const a of [-1, 1]) for (let i = 0; i < 230; i++) { const u = acak(0.65, 1.35); d.push([a * (BAHU + 3.5 + 4.8 * Math.pow(Math.random(), 1.35)), 0.13, acak(-POTONG / 2, POTONG / 2), u, u * acak(0.75, 1.5), u, acak(-0.7, 0.7)]); }
+      const m = banyak(LAJUR[2].rumpun, LAJUR[2].bahanRumpun, d); warnai(m, d.length, 0.24, 0.03); m.receiveShadow = true; m.layers.set(1); rumpunB.push(m); g.add(m);
+      // daun gugur: menumpuk di trotoar dekat pohon dan terseret ke pinggir aspal
+      const e = []; for (const a of [-1, 1]) for (let i = 0; i < 70; i++) { const jalanan = i % 5 === 0, u = acak(0.7, 1.4); e.push([a * (jalanan ? BAHU - Math.pow(Math.random(), 2.2) * 2.6 - 0.1 : BAHU + 0.3 + 3.1 * Math.pow(Math.random(), 0.6)), jalanan ? 0.02 : 0.17, acak(-POTONG / 2, POTONG / 2), u, u, u, acak(0, 6.3)]); }
+      const f = banyak(GUGUR.daun, GUGUR.bahan, e); for (let i = 0; i < e.length; i++) { warnaT.setRGB(...pilih([[1.0, 0.62, 0.2], [0.85, 0.45, 0.16], [0.62, 0.66, 0.24], [0.7, 0.5, 0.28]])); f.setColorAt(i, warnaT); } f.receiveShadow = true; f.layers.set(1); gugurB.push(f); g.add(f);
+    }
     { // semak di antara pohon, sebagian berbunga
       const d = []; for (const a of [-1, 1]) for (let i = 0; i < 9; i++) { const u = acak(0.7, 1.25); d.push([a * (BAHU + acak(4.3, 7.6)), 0.12, -POTONG / 2 + 3 + i * 6.6 + acak(-2, 2), u, u * acak(0.8, 1.2), u, acak(0, 6)]); }
-      const m = banyak(SEMAK.daun, SEMAK.bahanDaun, d); warnai(m, d.length, 0.2, 0.28); semakB.push(m); g.add(m);
+      const m = banyak(SEMAK.daun, SEMAK.bahanDaun, d); warnai(m, d.length, 0.2, 0.28); m.layers.set(1); semakB.push(m); g.add(m);
     }
     g.add(banyak(LAMPU.rangka, LAMPU.bahanRangka, ti), banyak(LAMPU.lampu, LAMPU.bahanLampu, ti), banyak(geoGenang, bahanGenang, gn)); const kc = banyak(geoKerucut, bahanKerucut, la); kc.visible = false; kerucut.push(kc); g.add(kc);
 
-    g.userData.perabot = perabotJalan(alat); g.add(...isiKota(POTONG), g.userData.perabot);
+    g.userData.perabot = perabotJalan(alat); g.userData.perabot.traverse((c) => c.layers.set(1)); g.add(...isiKota(POTONG), g.userData.perabot);
 
     if (n % 2 === 0) g.add(papanJalan(alat, { nomor: n / 2 }));
     for (const c of g.children) if (!npcTrotoar.some((q) => q.g === c)) { c.updateMatrix(); c.matrixAutoUpdate = false; }
-    g.traverse((c) => { if (c.isInstancedMesh && c.material !== bahanKerucut && c.material !== bahanGenang && c.material !== LAMPU.bahanLampu && c.material !== SEMAK.bahanDaun) c.castShadow = true; });
-    g.position.z = 15 - n * POTONG; adegan.add(g); return g;
+    g.traverse((c) => { if (c.isInstancedMesh && c.material !== bahanKerucut && c.material !== bahanGenang && c.material !== LAMPU.bahanLampu && c.material !== SEMAK.bahanDaun && c.material !== LAJUR[2].bahanRumpun && c.material !== GUGUR.bahan) c.castShadow = true; });
+    g.userData.nomor = n; g.position.z = 15 - n * POTONG; adegan.add(g); return g;
   });
 
   // garis angin saat sirine
@@ -362,22 +376,29 @@ export function buatPanggung(canvas, { gambar: citra, mutu = 'sedang', saatTurun
     hemi.color.copy(h.langit); hemi.groundColor.copy(h.tanah); hemi.intensity = h.hemi; atas.color.copy(h.surya); atas.intensity = h.kuat; atas.castShadow = P.bayangan > 0 && h.kuat > 0.02; paskanBayangan(h.arah);
     uSekitar.value.copy(h.sekitar); uTembus.value.copy(h.surya).multiplyScalar(h.kuat * (0.035 + 0.06 * (1 - h.siang) * (1 - m))); adegan.environmentIntensity = h.pantul;
     // lampu menyala bertahap mulai senja, dan ikut menyala saat mendung
-    const l = Math.max(m, md * 0.75), s = Math.max(1 - h.siang, md * 0.8); bahanSorot.opacity = 0.05 + 0.29 * s + 0.18 * l; bahanSorotNpc.opacity = 0.34 * l; bahanEkor.opacity = 0.2 * s + 0.35 * l; bahanPendar.opacity = s * (0.5 + 0.5 * l) * (P.lensa ? 0.62 : 1); bahanGenang.opacity = (P.lensa ? 0.26 : 0.34) * l * l; uSorot.value = 0.08 * s + 0.42 * l; LAMPU.bahanLampu.color.lerpColors(lampuMati, lampuNyala, s);
+    const l = Math.max(m, md * 0.75), s = Math.max(1 - h.siang, md * 0.8); bahanSorot.opacity = 0.05 + 0.29 * s + 0.18 * l; bahanSorotNpc.opacity = 0.34 * l; bahanEkor.opacity = 0.2 * s + 0.35 * l; bahanPendar.opacity = s * (0.5 + 0.5 * l) * (pakaiLensa ? 0.5 : 1); bahanGenang.opacity = (pakaiLensa ? 0.26 : 0.34) * l * l; uSorot.value = 0.05 * s + 0.40 * l; LAMPU.bahanLampu.color.lerpColors(lampuMati, lampuNyala, s).multiplyScalar(1 + (uNyala.value - 1) * s * 1.6);
+    BAHAN.lampu.color.setScalar(1 + (uNyala.value - 1) * (0.45 + 0.55 * Math.max(l, s * 0.6))); // lampu mobil: siang cukup terang, malam berpendar
+    const sorot = P.kabut && pakaiLensa && uSorot.value > 0.03; for (const k of kerucut) k.visible = sorot; for (const k of sinarDepan) k.visible = sorot;
+    jalanB.un.uPuncak.value.set(0.56 - 0.14 * h.siang - 0.49 * m, 0.48 + 0.1 * h.siang - 0.39 * m, 0.58 + 0.14 * h.siang - 0.38 * m).lerp(uKabut.value, md * 0.8);
+    berkas.un.uWarna.value.copy(h.surya); berkas.un.uKuat.value = 0.17 * Math.min(1, h.kuat / 4) * (1 - md) * (1 - m) * (0.55 + 0.45 * h.siang); berkas.mesh.visible = P.kabut && berkas.un.uKuat.value > 0.004;
+    kawanan.un.uTampak.value = (1 - m) * (1 - md); kawanan.mesh.visible = kawanan.un.uTampak.value > 0.02; GUGUR.jatuh.un.uTerang.value = 0.35 + 0.65 * (1 - m) * (1 - 0.4 * md);
     for (const b of [bahanSorotNpc, bahanEkor, bahanGenang, bahanPendar]) b.visible = b.opacity > 0.01;
   }
-  let hari = 0; siapkanPantulan(aturHari);
+  let hari = 0, pakaiLensa = false; siapkanPantulan(aturHari);
 
   let awal = true, siapGpu = false, lebar = 0, tinggi = 0, dprAwal = 1, dpr = 1, lama = 0, hit = -90, turun = 0, rataAwal = 0, goncang = 0, xk = 0, fov = 58, gulirLalu = 0, wk = 0;
   // ===== preset grafik (mutu.js) =====
-  let lensa = null, cermin = null, debu = null, laju = 0;
+  let lensa = null, cermin = null, debu = null, laju = 0; const sinarK = { x: 0.5, y: 0.6, kuat: 0, warna: new THREE.Color() }, titikS = new THREE.Vector3();
   function aturMutu(v) {
     mutuKini = MUTU[v] ? v : 'sedang'; P = MUTU[mutuKini];
-    if (P.lensa && !lensa) lensa = buatLensa(r, P.msaa);
+    pakaiLensa = !!P.lensa; if (P.lensa && lensa?.untuk !== mutuKini) { lensa?.hancur(); lensa = buatLensa(r, P.lensa, P.msaa); lensa.untuk = mutuKini; }
+    uNyala.value = pakaiLensa && lensa.hdr ? 1.9 : 1; uHalus.value = pakaiLensa ? 1 : 0;
     if (P.cermin && !cermin) { cermin = buatCermin(r, jalanB.un); debu = buatDebu(uMalam); adegan.add(debu.mesh); }
     const b = atas.shadow; if (P.bayangan && b.mapSize.x !== P.bayangan) { b.mapSize.set(P.bayangan, P.bayangan); b.map?.dispose(); b.map = null; }
-    jalanB.un.uPantulK.value = 0; kilau.mesh.visible = !P.cermin; for (const k of kerucut) k.visible = P.cermin; if (debu) debu.mesh.visible = P.cermin;
+    jalanB.un.uPantulK.value = P.cermin ? 1 : 0; jalanB.un.uGenang.value = P.genangan; kilau.mesh.visible = !P.cermin; if (debu) debu.mesh.visible = P.cermin;
     BAHAN.polos.clearcoat = vip.children[0].material.clearcoat = P.catKilap ? 1 : 0;
-    for (const m of pepohonan) m.count = Math.ceil(m.userData.penuh * P.pohon); for (const m of semakB) m.visible = P.semak;
+    for (const m of pepohonan) m.count = Math.ceil(m.userData.penuh * P.pohon); for (const m of semakB) m.visible = P.semak; for (const m of rumpunB) m.count = Math.ceil(460 * (P.semak ? 1 : 0.4)); GUGUR.jatuh.mesh.visible = P.semak;
+    for (const q of permukaanB) q.m.material = mutuKini === 'rendah' ? q.ringan : q.penuh;
     dprAwal = dpr = Math.min(devicePixelRatio || 1, P.dpr); lama = turun = 0; hit = -90; siapGpu = false; lebar = 0; aturHari(hari);
   }
   const pos = { v: 0, k: 0, p: [0, 0] }, kini = new THREE.Vector3(0, 4, 12), lihat = new THREE.Vector3(0, 1, -8), tuju = new THREE.Vector3(), tl = new THREE.Vector3();
@@ -389,7 +410,7 @@ export function buatPanggung(canvas, { gambar: citra, mutu = 'sedang', saatTurun
     const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h || (w === lebar && h === tinggi)) return;
     lebar = w; tinggi = h; pasangUkuran(); kam.aspect = w / h; kam.updateProjectionMatrix();
   }
-  function pasangUkuran() { r.setPixelRatio(dpr); r.setSize(lebar, tinggi, false); const v = r.getDrawingBufferSize(new THREE.Vector2()); if (P.lensa) lensa.ukuran(v.x, v.y); if (P.cermin) { cermin.ukuran(v.x, v.y); debu.un.uS.value = v.y; } }
+  function pasangUkuran() { r.setPixelRatio(dpr); r.setSize(lebar, tinggi, false); const v = r.getDrawingBufferSize(new THREE.Vector2()); if (pakaiLensa) lensa.ukuran(v.x, v.y); if (P.cermin) { cermin.ukuran(v.x, v.y); debu.un.uS.value = v.y; } }
   aturMutu(mutu);
 
   function gambar(s, input, dt) {
@@ -404,6 +425,7 @@ export function buatPanggung(canvas, { gambar: citra, mutu = 'sedang', saatTurun
           const macet = turun >= 2 && rata > rataAwal * 0.92; // resolusi tidak menolong
           if (macet && rata > 31 && rata < 35.5) { turun = -1; pasang(dprAwal); } // pas 30 FPS: dibatasi mode hemat baterai, jadi kualitasnya dikembalikan
           else if (!macet && dpr > P.dprMin) { turun++; pasang(Math.max(P.dprMin, dpr * 0.85)); }
+          else if (pakaiLensa && mutuKini === 'sedang' && rata > 23) { pakaiLensa = false; lensa.hancur(); lensa = null; uNyala.value = 1; uHalus.value = 0; turun = 0; aturHari(hari); pasang(dprAwal); } // efek kamera dilepas dulu, bayangan dan sisanya tetap
           else if (mutuKini !== URUTAN[0] && rata > 23) { aturMutu(URUTAN[URUTAN.indexOf(mutuKini) - 1]); saatTurun?.(mutuKini); ukuran(); }
           else if (macet) { turun = -1; pasang(dprAwal); }
         }
@@ -420,13 +442,14 @@ export function buatPanggung(canvas, { gambar: citra, mutu = 'sedang', saatTurun
     const sasaran = main ? waktuDi(s.jarak) : 0; hari += (sasaran - hari) * Math.min(1, 0.04 * d);
     // cuaca: hujannya datang cepat, jalannya basah dalam beberapa detik, lalu kering pelan-pelan
     const mauHujan = main && s.hujan ? 1 : 0; hujanK += Math.sign(mauHujan - hujanK) * Math.min(Math.abs(mauHujan - hujanK), jeda ? 0 : dtDetik / 1.4); basahK = main ? Math.min(1, Math.max(0, basahK + (jeda ? 0 : mauHujan ? dtDetik / 5 : -dtDetik / 26))) : 0;
-    if (!main) hujanK = 0; uMendung.value = hujanK * hujanK * (3 - 2 * hujanK); jalanB.un.uBasah.value = basahK; jalanB.un.uHujan.value = hujanK; jalanB.un.uWaktuH.value = wk % 600; jalanB.un.uPantulK.value = P.cermin ? basahK : 0;
+    if (!main) hujanK = 0; uMendung.value = hujanK * hujanK * (3 - 2 * hujanK); jalanB.un.uBasah.value = basahK; jalanB.un.uHujan.value = hujanK; jalanB.un.uWaktuH.value = wk % 600; 
     hujan.mesh.visible = hujanK > 0.01; if (hujan.mesh.visible) { hujan.un.uT.value = wk; hujan.un.uZ.value = (hujan.un.uZ.value + geser) % 44; hujan.un.uK.value = hujanK; hujan.un.uL.value += ((s.screen === 'PLAYING' ? (aktif ? 1 : 0.6) : 0) - hujan.un.uL.value) * Math.min(1, 0.05 * d); hujan.banyak(tenang ? 260 : P.cermin ? 1000 : P.semak ? 520 : 300); }
     if (Math.abs(hari - waktuP) > 0.0005 || Math.abs(uMendung.value - mendungL) > 0.002) aturHari(hari); potretPantulan();
 
     // jalan, kota
     uGulir.value = (uGulir.value + geser / 20) % 20;
-    for (const p of potongan) { p.position.z += geser; if (p.position.z > POTONG / 2 + 25) p.position.z -= POTONG * JUMLAH; const z = p.position.z, { rumput: h, perabot } = p.userData; h.m.geometry = z > (P.semak ? -75 : -35) ? h.geo : h.geoJauh; perabot.visible = P.semak || z > -110; } // helai rumput dan benda kecil yang jauh tidak kelihatan, jadi tidak digambar
+    for (const p of potongan) { p.position.z += geser; if (p.position.z > POTONG / 2 + 25) p.position.z -= POTONG * JUMLAH; const z = p.position.z, i = p.userData.nomor; rumpunB[i].visible = z > (P.semak ? -80 : -35); gugurB[i].visible = P.semak && z > -65; p.userData.perabot.visible = P.semak || z > -110; }
+    for (const l of pendarL) l.scale.setScalar(3.6 * Math.min(1, Math.max(0.25, (2 - l.parent.position.z - l.position.z) / 24))); // pendar lampu mengecil saat hampir terlewati, supaya tidak menyilaukan // helai rumput dan benda kecil yang jauh tidak kelihatan, jadi tidak digambar
 
     // iring-iringan, belakangan menyusul posisi mobil utama
     const x = kX(halus(s.xl, s.x)), ikut = (a, b, k) => a + (b - a) * (1 - Math.pow(1 - k, d));
@@ -496,10 +519,10 @@ export function buatPanggung(canvas, { gambar: citra, mutu = 'sedang', saatTurun
 
     // strobo
     const f = tenang ? wk * 1.6 : wk * 5.8, nyalaF = (n) => (kedip ? (Math.floor(f + n) % 2 === 0 ? 1 : 0.06) : 0.12);
-    for (const l of lampu) { const v = nyalaF(l.fase); l.m.material.color.copy(l.warna).multiplyScalar(0.25 + v * 1.1); l.p.material.opacity = kedip ? v * (0.95 - 0.45 * uSiang.value) : 0; l.p.visible = kedip; }
+    for (const l of lampu) { const v = nyalaF(l.fase); l.m.material.color.copy(l.warna).multiplyScalar((0.25 + v * 1.1) * (v > 0.5 ? uNyala.value * 1.25 : 1)); l.p.material.opacity = kedip ? v * (0.95 - 0.45 * uSiang.value) : 0; l.p.visible = kedip; }
     const kuat = aktif ? 1 : kedip ? 0.55 : 0;
     const merahK = nyalaF(0) > 0.5; cahaya.color.copy(merahK ? cM : cB); cahaya.intensity = (merahK ? 75 : 95) * kuat * (1 - 0.55 * uSiang.value); cahaya.position.set(pos.k + (merahK ? -1.4 : 1.4), 2.6, 4);
-    genang.forEach((m, i) => { m.material.opacity = nyalaF(i) * (P.lensa ? 0.22 : 0.36) * (1 - 0.6 * uSiang.value) * kuat; m.visible = m.material.opacity > 0.01; m.position.x = pos.k + (i ? 3 : -3); m.position.z = 1; });
+    genang.forEach((m, i) => { m.material.opacity = nyalaF(i) * (pakaiLensa ? 0.22 : 0.36) * (1 - 0.6 * uSiang.value) * kuat; m.visible = m.material.opacity > 0.01; m.position.x = pos.k + (i ? 3 : -3); m.position.z = 1; });
 
     gambarDemo(s, jeda ? 0 : dt);
     gambarDada(s, jeda ? 0 : dtDetik, halus, vx);
@@ -547,13 +570,20 @@ export function buatPanggung(canvas, { gambar: citra, mutu = 'sedang', saatTurun
       if (kuat) { kilau.taruh(pos.k - 0.42, 1.65, 6.4, cM, nyalaF(0) * 1.1 * kuat, 1.8, 6); kilau.taruh(pos.k + 0.42, 1.65, 6.4, cB, nyalaF(1) * 1.3 * kuat, 1.8, 6); patwal.forEach((q, i) => kilau.taruh(pos.p[i], 1.15, q.position.z + 1, i ? cB : cM, nyalaF(i) * 0.9 * kuat, 1.1, 5)); }
       kilau.selesai();
     }
+    GUGUR.jatuh.un.uZ.value = (GUGUR.jatuh.un.uZ.value + geser) % 58; if (!tenang) GUGUR.jatuh.un.uT.value = kawanan.un.uT.value = berkas.un.uT.value = wk; berkas.un.uZ.value = (berkas.un.uZ.value + geser) % 120;
     if (P.cermin) { debu.un.uZ.value = (debu.un.uZ.value + geser) % 60; debu.un.uT.value = wk; }
     laju = ikut(laju, tenang || !main || layarAkhir || jeda ? 0 : aktif ? 1 : s.pacu > 0 ? 0.8 : 0.3, 0.08);
     if (!siapGpu) { siapGpu = true; r.compile(adegan, kam); lensa?.siap(); } // semua shader disiapkan di awal, bukan saat pertama muncul
-    if (P.cermin && basahK > 0.02) { const hj = hujan.mesh.visible; jalan.visible = tanah.visible = debu.mesh.visible = hujan.mesh.visible = false; cermin.potret(adegan, kam); jalan.visible = tanah.visible = debu.mesh.visible = true; hujan.mesh.visible = hj; } // jalan kering tidak perlu cermin
-    else r.shadowMap.needsUpdate = atas.castShadow;
-    if (P.lensa) { r.setRenderTarget(lensa.utama); r.clear(); r.render(adegan, kam); lensa.tampil(laju, wk, uMalam.value, uSiang.value); } else r.render(adegan, kam);
+    if (P.cermin) { const hj = hujan.mesh.visible, bk = berkas.mesh.visible; jalan.visible = tanah.visible = debu.mesh.visible = hujan.mesh.visible = berkas.mesh.visible = false; cermin.potret(adegan, kam); jalan.visible = tanah.visible = debu.mesh.visible = true; hujan.mesh.visible = hj; berkas.mesh.visible = bk; }
+    r.shadowMap.needsUpdate = atas.castShadow;
+    if (pakaiLensa) { aturSinar(); r.setRenderTarget(lensa.utama); r.clear(); r.render(adegan, kam); lensa.tampil(laju, wk, uMalam.value, uSiang.value, uMendung.value, sinarK); } else r.render(adegan, kam);
     gambarBalon(s);
+  }
+  // Letak matahari (atau bulan) di layar, sumber berkas cahaya. Di luar layar berkasnya memudar.
+  function aturSinar() {
+    const bulan = uMalam.value > 0.55, arah = bulan ? arahBulan : arahSurya; kam.updateMatrixWorld(); titikS.copy(arah).multiplyScalar(300).add(kam.position).applyMatrix4(kam.matrixWorldInverse); const depan = titikS.z < 0; titikS.applyMatrix4(kam.projectionMatrix);
+    sinarK.x = titikS.x * 0.5 + 0.5; sinarK.y = titikS.y * 0.5 + 0.5; const luar = Math.max(Math.abs(titikS.x), Math.abs(titikS.y)), terang = bulan ? 0.22 * (uMalam.value - 0.55) / 0.45 : 0.85 * (1 - 0.4 * uSiang.value) * Math.max(0, 1 - uMalam.value / 0.5);
+    sinarK.kuat = depan ? terang * (1 - uMendung.value) * (1 - Math.min(1, Math.max(0, (luar - 1) / 0.6))) : 0; if (bulan) sinarK.warna.setRGB(0.7, 0.8, 1); else sinarK.warna.setRGB(1, 0.78, 0.5);
   }
   // HP bisa mencabut kartu grafis saat aplikasinya ditinggal. three.js memulihkan bentuk dan tekstur sendiri,
   // tapi potret pantulan cahaya ikut hilang; tanpa dipotret ulang semuanya jadi gelap.

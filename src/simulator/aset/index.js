@@ -11,6 +11,8 @@ export { default as mobilPejabat } from './kendaraan/mobil-pejabat.js';
 export { default as motorPatwal } from './kendaraan/motor-patwal.js';
 export { anginPohon } from './lingkungan/bagian/daun.js';
 export { buatKota } from './lingkungan/gedung.js';
+export { default as burung } from './lingkungan/burung.js';
+export { default as daunGugur } from './lingkungan/daun-gugur.js';
 export { default as kerb } from './lingkungan/kerb.js';
 export { default as lampuJalan } from './lingkungan/lampu-jalan.js';
 export { default as bahanLangit } from './lingkungan/langit.js';

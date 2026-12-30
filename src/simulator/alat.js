@@ -143,9 +143,28 @@ export function buatAlat({ citra = {}, anisotropi = 1, mutu = 'sedang' } = {}) {
   const beriBayang = (g) => g.traverse((m) => { if (m.isMesh && !m.material.transparent && !m.material.isMeshBasicMaterial) m.castShadow = m.receiveShadow = true; });
   const std = (color, roughness = 0.6, metalness = 0, lain = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...lain });
   // Bahan kusam yang ringan (daun, kayu, trotoar, rumput): tanpa pantulan, cahaya sekitarnya cukup satu warna
-  const uSekitar = { value: new THREE.Color() }, uTembus = { value: new THREE.Color() }; // uTembus = cahaya matahari yang menembus daun
+  const uSekitar = { value: new THREE.Color() }, uTembus = { value: new THREE.Color() }, uHalus = { value: 1 }; // uTembus = cahaya matahari yang menembus daun, uHalus = 1 saat gambar punya penghalus tepi (MSAA)
   const kusam = (color, lain = {}, tambahan) => { const m = new THREE.MeshLambertMaterial({ color, ...lain }); m.onBeforeCompile = (s) => { s.uniforms.uSekitar = uSekitar; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uSekitar;').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * uSekitar;'); tambahan?.(s); }; if (tambahan) m.customProgramCacheKey = () => 'daun' + tambahan.kuat + (lain.map?.image?.width ?? 0); return m; };
   const nyala = (color) => new THREE.MeshBasicMaterial({ color, toneMapped: false });
+  // Peta permukaan dari gambar warnanya: RGB = arah permukaan (normal map), A = kekasaran. Bagian gelap dianggap cekung.
+  // Dihitung saat memuat, jadi pemain tidak mengunduh gambar tambahan. kasar = [bagian gelap, bagian terang].
+  const timbul = (sumber, { kuat = 2, kasar = [0.98, 0.7], ukur = 512 } = {}) => {
+    if (mutu === 'rendah' || !sumber?.width) return null;
+    const w = Math.min(ukur, sumber.width), h = Math.min(ukur, sumber.height), c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(sumber, 0, 0, w, h);
+    const d = x.getImageData(0, 0, w, h).data; if (d.length < w * h * 4) return null; const t = new Float32Array(w * h), o = new Uint8Array(w * h * 4);
+    for (let i = 0; i < w * h; i++) t[i] = (d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11) / 255;
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const at = (a, b) => t[((b + h) % h) * w + ((a + w) % w)], nx = -(at(i + 1, j) - at(i - 1, j)) * kuat, ny = (at(i, j + 1) - at(i, j - 1)) * kuat, q = 1 / Math.hypot(nx, ny, 1), k = ((h - 1 - j) * w + i) * 4;
+      o[k] = (nx * q * 0.5 + 0.5) * 255; o[k + 1] = (ny * q * 0.5 + 0.5) * 255; o[k + 2] = (q * 0.5 + 0.5) * 255; o[k + 3] = (kasar[0] + (kasar[1] - kasar[0]) * Math.min(1, t[j * w + i] * 1.25)) * 255;
+    }
+    const p = new THREE.DataTexture(o, w, h, THREE.RGBAFormat); p.wrapS = p.wrapT = THREE.RepeatWrapping; p.magFilter = THREE.LinearFilter; p.minFilter = THREE.LinearMipmapLinearFilter; p.generateMipmaps = true; p.anisotropy = Math.min(4, anisotropi); p.needsUpdate = true; return p;
+  };
+  // Bahan PBR untuk tanah, batu, dan beton: bertekstur timbul, kilapnya beragam, dan memantulkan langit. Di preset Rendah pakai versi kusamnya.
+  const permukaan = (color, { map, kuat, kasar, ...lain }) => {
+    const ringan = kusam(color, { map, ...lain }), normalMap = timbul(map.image, { kuat, kasar }); if (!normalMap) return ringan;
+    const m = std(color, 1, 0, { map, normalMap, envMapIntensity: 0.75, ...lain }); m.userData.ringan = ringan;
+    m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = texture2D(normalMap, vNormalMapUv).a;'); }; m.customProgramCacheKey = () => 'permukaan'; return m;
+  };
   const B = {
     ban: std('#12141c', 0.92),
     velg: std('#d6deec', 0.24, 0.92),
@@ -182,5 +201,5 @@ export function buatAlat({ citra = {}, anisotropi = 1, mutu = 'sedang' } = {}) {
   // Buat sekali, pakai berkali-kali: untuk bentuk, bahan, dan tulisan yang dipakai banyak salinan aset.
   const simpanan = new Map(), sekali = (kunci, buat) => { if (!simpanan.has(kunci)) simpanan.set(kunci, buat()); return simpanan.get(kunci); };
 
-  return { PI, UKURAN, mutu, acak, pilih, sekali, mergeGeometries, gabungGeo, Rakit, padatkan, mobilHalus, alis, bidang, tulisan, tekstur, alfaTex, landai, pijarTex, pijar, bayang, beriBayang, std, kusam, nyala, uSekitar, uTembus, B, cat, BAHAN };
+  return { PI, UKURAN, mutu, acak, pilih, sekali, mergeGeometries, gabungGeo, Rakit, padatkan, mobilHalus, alis, bidang, tulisan, tekstur, alfaTex, landai, pijarTex, pijar, bayang, beriBayang, std, kusam, permukaan, timbul, nyala, uSekitar, uTembus, uHalus, B, cat, BAHAN };
 }

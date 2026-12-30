@@ -1,22 +1,17 @@
 // ASET: rumput di belakang trotoar, tempat pohon berdiri. Teksturnya aset/tekstur/rumput.webp.
-// Wajib dikembalikan: { geo, bahan, geoJauh }. geoJauh = tanahnya saja tanpa helai, untuk bagian yang jauh.
-// geo sudah berisi sisi kiri dan kanan, sepanjang satu potongan jalan (UKURAN.POTONG = 60 m), dan harus menyambung
-// rapi di ujung-ujungnya. Mesin game mengulangnya sepanjang jalan.
+// Wajib dikembalikan: { geo, bahan, rumpun, bahanRumpun }. geo = tanahnya, sudah berisi sisi kiri dan kanan sepanjang satu potongan jalan
+// (UKURAN.POTONG = 60 m), dan harus menyambung rapi di ujung-ujungnya. rumpun = satu rumpun rumput berdiri menghadap kamera (+z) dengan
+// pangkal di y = 0; mesin game menyebarnya ratusan sekaligus (InstancedMesh) dengan ukuran dan warna yang beragam.
 import * as THREE from 'three';
+import { bahanDaun, daunData } from './bagian/daun.js';
 import { lajur } from './bagian/lajur.js';
 
 export default function rumput(alat) {
-  const { UKURAN: { BAHU, POTONG }, mutu, acak, kusam, mergeGeometries, tekstur } = alat;
-  // Helai rumput yang berdiri digabung ke geometri tanahnya, jadi tidak menambah draw call. Warnanya diambil dari tekstur yang sama.
-  function rumputBerdiri(tanahG) {
-    const P = [], N = [], U = [], C = [], I = [], n0 = tanahG.attributes.position.count; tanahG.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(n0 * 3).fill(0.92), 3));
-    for (const a of [-1, 1]) for (let i = 0; i < 620; i++) {
-      const x = a * (BAHU + 3.45 + 4.9 * Math.pow(Math.random(), 1.5)), z = acak(-POTONG / 2 + 0.1, POTONG / 2 - 0.1), besar = acak(0.75, 1.35), u = Math.random(), v = Math.random(), tua = acak(0.8, 1.15);
-      for (let k = -1; k <= 1; k++) { const w = 0.034 * besar, h = acak(0.13, 0.27) * besar, px = x + k * 0.05, s = k * 0.09 + acak(-0.05, 0.05), q = P.length / 3; // sisi depannya menghadap kamera
-        P.push(px - w, 0.14, z, px + w, 0.14, z, px + s, 0.14 + h, z + acak(-0.06, 0.06)); for (let j = 0; j < 3; j++) { N.push(0, 1, 0); U.push(u, v + j * 0.01); const c = (j === 2 ? 1.5 : 0.62) * tua; C.push(c, c, c * 0.9); } I.push(q, q + 1, q + 2); }
-    }
-    const g = new THREE.BufferGeometry(); for (const [n, d, k] of [['position', P, 3], ['normal', N, 3], ['uv', U, 2], ['color', C, 3]]) g.setAttribute(n, new THREE.Float32BufferAttribute(d, k)); g.setIndex(I); return mergeGeometries([tanahG, g]);
-  }
-  const geo = rumputBerdiri(lajur(alat, 5, 0.2, BAHU + 5.9, 0.05, 3, 3)), geoJauh = new THREE.BufferGeometry(); for (const n in geo.attributes) geoJauh.setAttribute(n, geo.attributes[n]); geoJauh.setIndex(geo.index); geoJauh.setDrawRange(0, 72);
-  return { geo, geoJauh, bahan: kusam('#a3a78c', { map: tekstur('rumput', true, 1, 1, mutu === 'tinggi' ? 8 : 4), vertexColors: true }) };
+  const { UKURAN: { BAHU }, mutu, acak, permukaan, tekstur } = alat;
+  const gambar = daunData(128, 64, (x, w, h) => {
+    for (let i = 0; i < 74; i++) { const px = w * (0.5 + (Math.random() + Math.random() - 1) * 0.42), t = h * acak(0.45, 0.96), c = px + (px - w / 2) * 0.42 + acak(-9, 9), hj = 92 + acak(-20, 58) + (i / 74) * 26; x.fillStyle = `rgb(${(hj * 0.7) | 0},${hj | 0},${(hj * 0.36) | 0})`; x.beginPath(); x.moveTo(px - 1.7, h); x.quadraticCurveTo(px - 0.6, h - t * 0.6, c, h - t); x.quadraticCurveTo(px + 1.7, h - t * 0.55, px + 1.9, h); x.fill(); }
+  }, [84, 112, 48]);
+  const rumpun = new THREE.PlaneGeometry(0.62, 0.3, 1, 2).translate(0, 0.14, 0), n = rumpun.attributes.position.count, w = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { const y = rumpun.attributes.position.getY(i); rumpun.attributes.normal.setXYZ(i, 0, 1, 0.25); w.fill(0.5 + 1.9 * Math.max(0, y), i * 3, i * 3 + 3); } rumpun.setAttribute('color', new THREE.BufferAttribute(w, 3)); // pangkalnya gelap, ujungnya terang
+  return { geo: lajur(alat, 5, 0.2, BAHU + 5.9, 0.05, 3, 3), bahan: permukaan('#8f9673', { map: tekstur('rumput', true, 1, 1, mutu === 'tinggi' ? 8 : 4), kuat: 2.4, kasar: [1, 0.88] }), rumpun, bahanRumpun: bahanDaun(alat, '#b9c294', { map: gambar }, 0) };
 }

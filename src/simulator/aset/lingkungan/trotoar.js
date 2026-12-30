@@ -4,6 +4,6 @@
 import { lajur } from './bagian/lajur.js';
 
 export default function trotoar(alat) {
-  const { UKURAN: { BAHU }, mutu, kusam, tekstur } = alat;
-  return { geo: lajur(alat, 3.4, 0.22, BAHU + 1.7, 0.05, 3.4, 60 / 18), bahan: kusam('#c4c5cc', { map: tekstur('trotoar', true, 1, 1, mutu === 'tinggi' ? 8 : 4) }) };
+  const { UKURAN: { BAHU }, mutu, permukaan, tekstur } = alat;
+  return { geo: lajur(alat, 3.4, 0.22, BAHU + 1.7, 0.05, 3.4, 60 / 18), bahan: permukaan('#c4c5cc', { map: tekstur('trotoar', true, 1, 1, mutu === 'tinggi' ? 8 : 4), kuat: 2.6, kasar: [0.98, 0.62] }) };
 }

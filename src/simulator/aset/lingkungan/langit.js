@@ -122,7 +122,7 @@ export default (alat, { uSunDir, uMoonDir, uSiang, uMalam, uKabut, uMendung }, d
         vec3 mx = normalize(cross(vec3(0.0, 1.0, 0.0), uMoonDir)); vec2 mp = vec2(dot(d, mx), dot(d, cross(uMoonDir, mx))) / 0.036; float ml = length(mp);
         if (md > 0.5 && ml < 1.1) {
           float kawah = smoothstep(0.42, 0.7, fbm(mp * 1.9 + 4.0)) * 0.3 + smoothstep(0.5, 0.75, fbm(mp * 5.0 + 1.0)) * 0.1;
-          vec3 bln = vec3(1.0, 0.97, 0.88) * (1.0 - kawah) * mix(0.8, 1.0, sqrt(max(0.0, 1.0 - ml * ml)));
+          vec3 bln = vec3(1.22, 1.17, 1.04) * (1.0 - kawah) * mix(0.8, 1.0, sqrt(max(0.0, 1.0 - ml * ml)));
           mlm = mix(mlm, bln, 1.0 - smoothstep(0.95, 1.02, ml));
         }
         if (uClouds > 0.5 && d.y > 0.015) { // awan tipis keperakan dekat bulan

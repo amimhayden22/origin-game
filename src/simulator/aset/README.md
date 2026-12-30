@@ -26,7 +26,7 @@ npm run dev                     # main game-nya: /simulator-pejabat-konoha/
 | `kendaraan/` | `mobil-pejabat` (K 1), `mobil-patwal`, `motor-patwal`, `sedan`, `suv`, `angkot`, `truk`, `motor-warga`. `lalu-lintas.js` mengatur pilihan warnanya. |
 | `orang/` | `pejabat` (akhir permainan), `pejabat-atap` (dada dari atap), `asasin`, `warga`, `pejalan-kaki`, `poster`. `orang.js` adalah tubuh dasarnya: kepala dan muka, badan, siku, lutut, dan jas pejabat. |
 | `barang/` | `petir` (energi), `telur`, `tomat`, `sandal`, `air`, `pistol-air`. `warna.js` mengatur warna percikannya. |
-| `lingkungan/` | `langit`, `gedung`, `pohon-trembesi`, `pohon-angsana`, `pohon-palem`, `trotoar`, `kerb`, `rumput`, `pelataran`, `semak`, `lampu-jalan`, `papan-jalan`, `perabot-jalan` (tiang listrik, umbul-umbul, bangku, patok) |
+| `lingkungan/` | `langit`, `gedung`, `pohon-trembesi`, `pohon-angsana`, `pohon-palem`, `trotoar`, `kerb`, `rumput` (tanah dan rumpunnya), `daun-gugur`, `burung`, `pelataran`, `semak`, `lampu-jalan`, `papan-jalan`, `perabot-jalan` (tiang listrik, umbul-umbul, bangku, patok) |
 | `tekstur/` | Gambar aspal, trotoar, rumput, dan dinding. Aspal 1024 px, lainnya 512 px, persegi, dan harus menyambung kalau diulang. |
 | `suara/` | Sirine dan latar jalan. WAV mono 16 kHz, 3 sampai 5 detik, harus menyambung kalau diulang. |
 
@@ -49,7 +49,12 @@ Folder `bagian/` berisi potongan yang dipakai beberapa aset sekaligus. Mengubahn
 - Gabungkan bagian yang tidak bergerak sendiri dengan `Rakit` atau `padatkan`. Satu mesh lebih ringan daripada sepuluh mesh kecil.
 - Pakai bahan yang sudah ada di `alat.B`. Jangan menambah lampu (`PointLight`, `SpotLight`) atau bayangan sendiri di dalam aset.
 - Pohon, semak, dan lampu jalan digambar puluhan sekaligus, jadi satu segitiga di situ dikalikan banyak. Tajuknya dibuat dari lembar bergambar daun (`tajuk` di `bagian/daun.js`), bukan bola padat.
-- Preset grafik Rendah, Sedang, dan Tinggi diatur di `src/simulator/mutu.js`. Aset harus tetap enak dilihat di Rendah, yang tidak punya bayangan dan efek kamera.
+- Benda kecil yang banyak (rumpun rumput, daun gugur, burung) dibuat satu saja di file asetnya, lalu disebar mesin game sekali gambar (InstancedMesh). Jangan menyalin bentuknya puluhan kali di dalam aset.
+- Preset grafik Rendah, Sedang, dan Tinggi diatur di `src/simulator/mutu.js`. Aset harus tetap enak dilihat di Rendah, yang tidak punya bayangan, permukaan timbul, dan efek kamera.
+
+## Supaya lampunya berpendar
+
+Hanya benda yang menyala yang berpendar: lampu dari `B` (lampu mobil dan strobo), kepala `lampu-jalan`, jendela gedung yang menyala, matahari, dan bulan. Cat putih atau awan tidak ikut berpendar. Lampu baru cukup memakai bahan lampu di `B` supaya ikut.
 
 ## Isi `alat`
 
@@ -61,7 +66,9 @@ Setiap aset menerima `alat` sebagai parameter pertama. Kodenya ada di `src/simul
 | `new Rakit()` | Mengumpulkan bentuk per bahan: `.tambah(bahan, geometri, x, y, z, rx, ry, rz)`, `.kotak(bahan, lebar, tinggi, panjang, x, y, z)`, `.bulat(...)` untuk kotak bersudut bulat, `.ruas(bahan, a, b, r1, r2)` untuk lengan dan kaki, `.pipa(bahan, titik, r)`, `.roda(...)`, `.profil(...)`, lalu `.jadi(B)` |
 | `mobilHalus(rakit, ukuran)` | Bodi mobil melengkung. Hasilnya punya `bodi.tempel(sisi, ...)` untuk lampu, lis, dan livery |
 | `B`, `cat(warna)` | Bahan siap pakai (kaca, krom, ban, lampu, dan lainnya). `cat` menambah warna bodi |
-| `std(warna, kasar, logam)` | Bahan biasa. `kusam(...)` untuk daun, kayu, dan tanah. `nyala(warna)` untuk benda yang menyala |
+| `std(warna, kasar, logam)` | Bahan biasa. `kusam(...)` untuk daun dan kayu. `nyala(warna)` untuk benda yang menyala |
+| `permukaan(warna, { map, kuat, kasar })` | Bahan tanah, batu, dan beton: timbul dan kilapnya dihitung dari gambar `map`, bagian gelap dianggap cekung. `kuat` = seberapa timbul, `kasar` = [bagian gelap, bagian terang] |
+| `timbul(gambar, { kuat, kasar })` | Peta timbulnya saja, untuk dipasang sendiri sebagai `normalMap` |
 | `tulisan(teks, w, h, latar, warna, font, bingkai)` | Bahan berisi tulisan, untuk pelat, papan, dan bak truk |
 | `padatkan(group)` | Menggabungkan semua mesh di dalam Group menjadi satu |
 | `bayang(lebar, panjang)`, `pijar(warna, ukuran)` | Bayangan di aspal dan pendar cahaya |

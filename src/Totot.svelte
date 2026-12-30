@@ -15,7 +15,7 @@
   let info = $state({ layar: 'MENU' });
   let hud = $state({ jarak: 0, energi: 100, laju: 0, teks: '', sirine: false, pacu: false, protes: 0, dada: false, incar: false, rawan: 0, larang: false });
   let suara = $state(true), panel = $state('utama');
-  const KET_MUTU = { rendah: 'Paling ringan, buat HP yang gampang panas.', sedang: 'Ada bayangan matahari. Pas buat HP.', tinggi: 'Semua efek nyala. Cocok buat laptop.' };
+  const KET_MUTU = { rendah: 'Paling ringan, buat HP yang gampang panas.', sedang: 'Ada bayangan, lampu berpendar, sama berkas cahaya. Pas buat HP.', tinggi: 'Semua efek nyala, plus pantulan di genangan. Cocok buat laptop.' };
   // pilihan grafik: HP mulai dari Sedang, laptop dari Tinggi; pilihan terakhir diingat
   const simpanan = (() => { try { return localStorage.getItem('mutuPejabat'); } catch { return null; } })();
   let mutu = $state(mutuSah(simpanan) ?? (matchMedia('(pointer: coarse)').matches ? 'sedang' : 'tinggi')), diturunkan = $state(false), panggung3d;
