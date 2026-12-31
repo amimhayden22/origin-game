@@ -145,7 +145,7 @@ const VERT_ATAS = `#include <common>
   attribute vec2 aUv; attribute vec4 aInfo;
   varying vec2 vU; varying vec4 vI; varying vec3 vP; varying vec3 vNo;`;
 const FRAG_ATAS = `#include <common>
-  varying vec2 vU; varying vec4 vI; varying vec3 vP; varying vec3 vNo; uniform sampler2D uNoda; uniform float uMalam;
+  varying vec2 vU; varying vec4 vI; varying vec3 vP; varying vec3 vNo; uniform sampler2D uNoda; uniform float uMalam, uSiang, uNyala;
   float gKasar = 0.9, gLogam = 0.0; vec3 gPijar = vec3(0.0), gT = vec3(1.0, 0.0, 0.0); vec2 gMiring = vec2(0.0);
   float ac(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   float de(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(ac(i), ac(i + vec2(1, 0)), f.x), mix(ac(i + vec2(0, 1)), ac(i + vec2(1, 1)), f.x), f.y); }
@@ -170,14 +170,15 @@ const FRAG_ISI = `#include <map_fragment>
     vec3 N = normalize(vNo); gT = abs(N.y) > 0.5 ? vec3(1.0, 0.0, 0.0) : normalize(cross(vec3(0.0, 1.0, 0.0), N));
     vec3 V = normalize(vP - cameraPosition); vec3 r = vec3(dot(V, gT), V.y, max(-dot(V, N), 0.06));
     float jenis = mod(vI.x + 0.5, 10.0), gaya = floor((vI.x + 0.5) / 10.0), bibit = floor(vI.y + 0.5); vec2 sel = vI.zw;
-    vec2 w = max(fwidth(vU) * 0.6, vec2(1e-4)); vec3 dinding = vColor.rgb * 0.46;
+    vec2 w = max(fwidth(vU) * 0.6, vec2(1e-4)); vec3 dinding = vColor.rgb * mix(0.5, 0.78, uSiang);
     // butiran dan noda air hujan yang turun
     float jrk = distance(vP, cameraPosition); float halus = 1.0 - smoothstep(0.04, 0.5, max(w.x, w.y));
     if (jrk < 45.0) dinding *= 0.95 + 0.1 * mix(0.5, de(vU * 9.0 + bibit), halus);
-    if (jrk < 130.0) { float nd = texture2D(uNoda, vU * 0.17 + bibit * 0.37).r; dinding *= 0.4 + 1.2 * nd; } // noda hujan, lumut, dan retak rambut
+    if (jrk < 130.0) { float nd = texture2D(uNoda, vU * 0.17 + bibit * 0.37).r; dinding *= 0.4 + 1.2 * nd; gKasar = 0.96 - 0.34 * nd; // noda hujan, lumut, dan retak rambut
+      if (jrk < 60.0) { vec2 un = vU * 0.17 + bibit * 0.37; vec2 rl = vec2(texture2D(uNoda, un + vec2(0.004, 0.0)).r, texture2D(uNoda, un + vec2(0.0, 0.004)).r) - nd; gMiring = -rl * 2.6 * (1.0 - smoothstep(25.0, 60.0, jrk)); } } // plesterannya tidak rata
     vec3 hasil = dinding;
     // seberapa banyak langit yang terpantul: bagian bawah tertutup gedung seberang
-    float buka = mix(0.3, 1.0, smoothstep(4.0, 34.0, vP.y + 5.0 * de(vec2(vP.z * 0.09, bibit)))); vec3 kaca = vec3(0.4, 0.46, 0.53) * buka;
+    float buka = mix(0.3, 1.0, smoothstep(4.0, 34.0, vP.y + 5.0 * de(vec2(vP.z * 0.09, bibit)))); vec3 kaca = mix(vec3(0.4, 0.46, 0.53), vec3(0.46, 0.55, 0.62), uSiang) * buka;
 
     if (jenis < 1.0 || (jenis >= 2.0 && jenis < 3.0)) {
       bool lobi = jenis >= 2.0; vec2 id = floor(vU / sel), f = vU - id * sel; float dalam = 0.3, cerah = 1.0; vec2 a, b;
@@ -193,7 +194,7 @@ const FRAG_ISI = `#include <map_fragment>
       float kusen = gaya < 0.5 && !lobi ? 0.0 : max(1.0 - smoothstep(0.035, 0.035 + w.x * 1.5, gk.x), 1.0 - smoothstep(0.03, 0.03 + w.y * 1.5, gk.y)) * halus;
       float r1 = ac(id + bibit * 1.7), r2 = ac(id * 1.3 + bibit + 11.0), kel = ac(vec2(floor(id.x / 3.0) + bibit, id.y + 3.0));
       // lampu bergerombol per lantai
-      float nyala = lobi ? step(0.12, r1) : step(kel, 0.3 + 0.22 * uMalam) * step(r1, 0.85) + step(0.93 - 0.05 * uMalam, r1); nyala = min(nyala, 1.0);
+      float nyala = lobi ? step(0.12, r1) : step(kel, 0.3 + 0.22 * uMalam - 0.27 * uSiang) * step(r1, 0.85) + step(0.93 - 0.05 * uMalam + 0.05 * uSiang, r1); nyala = min(nyala, 1.0);
       vec3 cahaya = mix(vec3(1.0, 0.64, 0.31), vec3(0.88, 0.93, 1.0), gaya < 1.5 && !lobi ? step(0.55, ac(vec2(id.y, bibit))) * 0.8 : step(0.85, r2) * 0.7) * mix(0.55, 1.15, r2);
       // tirai: sebagian jendela tertutup dari atas
       float tirai = lobi ? 0.0 : step(0.52, r2) * smoothstep(-w.y, w.y, g.y - mix(b.y, a.y, fract(r2 * 7.3) * (gaya > 1.5 && gaya < 2.5 ? 1.0 : 0.6)));
@@ -205,10 +206,14 @@ const FRAG_ISI = `#include <map_fragment>
       vec3 rangka = gaya < 0.5 && !lobi ? vec3(0.34, 0.36, 0.4) : vec3(0.1, 0.105, 0.12);
       if (!lobi && gaya < 0.5) { // panel kaca buram di antara lantai
         dinding = mix(rangka, kaca * vColor.rgb * 1.3, kotakM(f, vec2(0.045, 0.05), vec2(sel.x - 0.045, 0.7), w)); tepi = rangka; gLogam = 0.75; gKasar = 0.3; }
+      if (uSiang > 0.01) { // siang: kaca memantulkan langit, makin serong makin terang
+        vec3 R = reflect(V, normalize(N + gT * (r1 - 0.5) * 0.06 + vec3(0.0, (r2 - 0.5) * 0.06, 0.0))); float fr = 0.16 + 0.84 * pow(max(0.0, 1.0 - r.z), 3.0);
+        vec3 lgt = mix(vec3(0.78, 0.84, 0.88), vec3(0.30, 0.50, 0.76), smoothstep(-0.05, 0.75, R.y)) * mix(0.35, 1.0, smoothstep(-0.12, 0.2, R.y + de(R.xz * 5.0 + bibit) * 0.16 - 0.08));
+        pij += lgt * fr * buka * uSiang * (1.0 - 0.6 * tirai) * (lobi ? 1.05 : 1.25); }
       hasil = mix(dinding, tepi, buk); hasil = mix(hasil, mix(isi, rangka, kusen), kc);
       gKasar = mix(mix(gKasar, 0.85, buk), mix(mix(0.07, 0.6, tirai * 0.5), 0.5, kusen), kc); gLogam = mix(gLogam * (1.0 - buk), met * (1.0 - kusen), kc); gPijar = pij * kc * (1.0 - kusen);
       // tiap lembar kaca sedikit miring, jadi pantulannya patah-patah seperti kaca asli
-      gMiring = (vec2(r1, r2) - 0.5) * 0.05 * kc * (1.0 - smoothstep(0.3, 1.2, w.x));
+      gMiring = mix(gMiring * (1.0 - buk), (vec2(r1, r2) - 0.5) * 0.05 * (1.0 - smoothstep(0.3, 1.2, w.x)), kc);
     } else if (jenis >= 3.0 && jenis < 4.0) { hasil = dinding * 0.7; }
     else if (jenis >= 4.0 && jenis < 5.0) { hasil = vec3(0.0); gPijar = vColor.rgb * 2.4; }
     else if (jenis >= 5.0) { // rolling door
@@ -219,17 +224,18 @@ const FRAG_ISI = `#include <map_fragment>
     diffuseColor.rgb = hasil;
   }`;
 
-function bahanFasad(uMalam, noda) {
+function bahanFasad(uMalam, noda, uSiang, uNyala) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 });
   const ganti = (s, a, b) => { if (!s.includes(a)) console.warn('gedung: bagian shader tidak ketemu:', a); return s.replace(a, b); };
   m.onBeforeCompile = (s) => {
-    s.uniforms.uMalam = uMalam; s.uniforms.uNoda = { value: noda };
+    s.uniforms.uMalam = uMalam; s.uniforms.uSiang = uSiang; s.uniforms.uNyala = uNyala; s.uniforms.uNoda = { value: noda };
     s.vertexShader = ganti(ganti(s.vertexShader, '#include <common>', VERT_ATAS), '#include <begin_vertex>', '#include <begin_vertex>\n  vU = aUv; vI = aInfo; vNo = mat3(modelMatrix) * normal; vP = (modelMatrix * vec4(position, 1.0)).xyz;');
     let f = ganti(s.fragmentShader, '#include <common>', FRAG_ATAS);
     f = ganti(f, '#include <map_fragment>', ''); f = ganti(f, '#include <color_fragment>', FRAG_ISI);
     f = ganti(f, '#include <roughnessmap_fragment>', 'float roughnessFactor = gKasar;'); f = ganti(f, '#include <metalnessmap_fragment>', 'float metalnessFactor = gLogam;');
     f = ganti(f, '#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  normal = normalize(normal + (viewMatrix * vec4(gT * gMiring.x + vec3(0.0, gMiring.y, 0.0), 0.0)).xyz);');
-    s.fragmentShader = ganti(f, '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += gPijar * mix(1.0, 0.62, uMalam);');
+    f = ganti(f, '#include <tonemapping_fragment>', '#include <tonemapping_fragment>\n  gl_FragColor.rgb *= 1.0 + (uNyala - 1.0) * smoothstep(0.35, 1.3, max(gPijar.r, gPijar.g)) * (1.0 - uSiang) * 0.8; // jendela yang menyala ikut berpendar');
+    s.fragmentShader = ganti(f, '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += gPijar * mix(1.0, 0.62, uMalam) * (1.0 - 0.7 * uSiang);');
   };
   return m;
 }
@@ -246,8 +252,8 @@ function bahanPapan() {
 }
 
 // Mengembalikan fungsi: beri panjang potongan, dapat daftar mesh gedung kiri dan kanan jalan.
-export function buatKota(DEPAN = 22.7, uMalam = { value: 0 }, noda = null) {
-  const fasad = bahanFasad(uMalam, noda), papan = bahanPapan(); let kantong = [];
+export function buatKota(DEPAN = 22.7, uMalam = { value: 0 }, noda = null, uSiang = { value: 0 }, uNyala = { value: 1 }) {
+  const fasad = bahanFasad(uMalam, noda, uSiang, uNyala), papan = bahanPapan(); let kantong = [];
   const JENIS = [menaraKaca, kantorBeton, apartemen, gedungPita, ruko];
   const ambil = () => { if (!kantong.length) kantong = [...JENIS, ruko].sort(() => Math.random() - 0.5); return kantong.pop(); };
   return (panjang) => {
@@ -262,7 +268,7 @@ export function buatKota(DEPAN = 22.7, uMalam = { value: 0 }, noda = null) {
       k.taruh(a * acak(88, 100), acak(-12, 12), ry); jauh(k, acak(24, 32), 24, bulat(30, 46));
     }
     const m = [new THREE.Mesh(k.jadi(), fasad)], g = k.jadiPapan(); if (g) m.push(new THREE.Mesh(g, papan));
-    for (const n of m) n.frustumCulled = false; return m;
+    return m;
   };
 }
 

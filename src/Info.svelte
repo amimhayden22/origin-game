@@ -85,7 +85,7 @@
       <li>Senggolan, klakson, dan sirine bikin protes warga naik. Kalau penuh, kamu dihentikan. Nyetir santun bikin warga reda lagi.</li>
       <li>Sampai di Balai Warga (3.000 m), kamu dapat rapor. Makin banyak salip santun, makin tinggi nilainya.</li>
       <li>Keyboard: panah buat belok, S (tahan) buat sirine, K atau Spasi buat klakson, F buat layar penuh.</li>
-      <li>Buka Pengaturan di menu game atau waktu jeda buat milih grafik: Lancar buat HP, Tinggi buat laptop. Kalau perangkatnya keberatan, game pindah sendiri ke Lancar.</li>
+      <li>Buka Pengaturan di menu game atau waktu jeda buat milih grafik: Rendah buat HP lama, Sedang buat HP, Tinggi buat laptop. Kalau perangkatnya keberatan, game turun sendiri ke pilihan yang lebih ringan.</li>
     </ol>
     <h2>Main pakai keyboard</h2>
     <p>Pindah tombol dan kepingan pakai Tab, pilih pakai Enter. Di Menara Koperasi, tekan Spasi buat menjatuhkan gedung.</p>

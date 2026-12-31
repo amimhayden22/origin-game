@@ -4,6 +4,7 @@
   import Ikon from './Ikon.svelte';
   import Bagikan from './Bagikan.svelte';
   import { buatTotot } from './lib/totot.js';
+  import { MUTU, mutuSah, URUTAN } from './simulator/mutu.js';
   import { bisa3d, muat3d, segarkan } from './lib/muat3d.js';
   import { bantu } from './lib/tempo.js';
   import { akses, bukaAkses } from './lib/akses.svelte.js';
@@ -14,9 +15,10 @@
   let info = $state({ layar: 'MENU' });
   let hud = $state({ jarak: 0, energi: 100, laju: 0, teks: '', sirine: false, pacu: false, protes: 0, dada: false, incar: false, rawan: 0, larang: false });
   let suara = $state(true), panel = $state('utama');
-  // pilihan grafik: HP mulai dari Lancar, laptop dari Tinggi; pilihan terakhir diingat
+  const KET_MUTU = { rendah: 'Paling ringan, buat HP yang gampang panas.', sedang: 'Ada bayangan, lampu berpendar, sama berkas cahaya. Pas buat HP.', tinggi: 'Semua efek nyala, plus pantulan di genangan. Cocok buat laptop.' };
+  // pilihan grafik: HP mulai dari Sedang, laptop dari Tinggi; pilihan terakhir diingat
   const simpanan = (() => { try { return localStorage.getItem('mutuPejabat'); } catch { return null; } })();
-  let mutu = $state(simpanan === 'tinggi' || simpanan === 'lancar' ? simpanan : matchMedia('(pointer: coarse)').matches ? 'lancar' : 'tinggi'), diturunkan = $state(false), panggung3d;
+  let mutu = $state(mutuSah(simpanan) ?? (matchMedia('(pointer: coarse)').matches ? 'sedang' : 'tinggi')), diturunkan = $state(false), panggung3d;
   function gantiMutu(v) { if (v === mutu) return; mutu = v; diturunkan = false; panggung3d?.mutu(v); try { localStorage.setItem('mutuPejabat', v); } catch { /* tidak apa-apa */ } }
   // di akhir permainan: warga bicara dulu, baru rapornya muncul
   let raporSiap = $state(false);
@@ -36,7 +38,7 @@
       await Promise.race([document.fonts?.load('700 40px "League Spartan"'), new Promise((o) => setTimeout(o, 800))]);
       const { m, gambar } = await muat3d();
       if (usang()) return;
-      panggung = panggung3d = m.buatPanggung(kanvas, { gambar, mutu, saatTurun: () => { mutu = 'lancar'; diturunkan = true; } });
+      panggung = panggung3d = m.buatPanggung(kanvas, { gambar, mutu, saatTurun: (v) => { mutu = v; diturunkan = true; } });
     } catch (e) {
       console.info('Mode 3D gagal dimuat:', e?.message);
       if (usang() || await segarkan(paksa) || usang()) return; // halaman sedang dimuat ulang, atau sudah ditinggal
@@ -114,10 +116,9 @@
   {@render kepala('Pengaturan')}
   {#if tiga}
     <div class="settings-row">
-      <div><strong>Grafik</strong><span>{diturunkan ? 'Mode Tinggi terlalu berat di perangkat ini, jadi dipindah ke Lancar.' : mutu === 'tinggi' ? 'Semua efek nyala. Cocok buat laptop.' : 'Ringan dan mulus. Cocok buat HP.'}</span></div>
+      <div><strong>Grafik</strong><span>{diturunkan ? `Tadi kerasa berat, jadi dipindah ke ${MUTU[mutu].nama}.` : KET_MUTU[mutu]}</span></div>
       <div class="segmented mutu" role="group" aria-label="Pilihan grafik">
-        <button type="button" aria-pressed={mutu === 'lancar'} onclick={() => gantiMutu('lancar')}>Lancar</button>
-        <button type="button" aria-pressed={mutu === 'tinggi'} onclick={() => gantiMutu('tinggi')}>Tinggi</button>
+        {#each URUTAN as m}<button type="button" aria-pressed={mutu === m} onclick={() => gantiMutu(m)}>{MUTU[m].nama}</button>{/each}
       </div>
     </div>
   {/if}

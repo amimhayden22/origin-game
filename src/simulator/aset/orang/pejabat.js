@@ -1,12 +1,9 @@
-// ASET: pejabat yang turun dari mobil di akhir permainan. Jas gelap, dasi merah, peci hitam.
+// ASET: pejabat yang turun dari mobil di akhir permainan. Jas gelap, dasi merah, peci hitam. Orang yang sama dengan pejabat-atap.js.
 // Tinggi sekitar 1,95 m, menghadap -z. Wajib mengembalikan bagian yang sama dengan orang.js.
-import * as THREE from 'three';
-import orang, { warnaOrang } from './orang.js';
+import orang, { dadaJas, jejariTorso, warnaOrang } from './orang.js';
 
 export default function pejabat(alat) {
-  const { std } = alat, jas = std('#1d2540', 0.6);
-  const hasil = orang(alat, { baju: jas, celana: jas, kulit: warnaOrang(alat).kulit[0], tambahan: (b, M) => b.add(
-  M(new THREE.BoxGeometry(0.13, 0.36, 0.02), std('#f4f6fb', 0.7), 0, 1.2, -0.101), M(new THREE.BoxGeometry(0.05, 0.3, 0.02), std('#c93645', 0.6), 0, 1.19, -0.113),
-  M(new THREE.CylinderGeometry(0.118, 0.124, 0.12, 18), std('#0c0e16', 0.9), 0, 1.665, 0), M(new THREE.BoxGeometry(0.04, 0.03, 0.01), std('#ffd45e', 0.3, 0.8), 0.1, 1.27, -0.104)) });
+  const { std } = alat, W = warnaOrang(alat), jas = std('#1c2440', 0.62), depan = dadaJas(alat, { jas, jejari: (y) => jejariTorso(y + 1.452) }); for (const m of depan) m.position.y += 1.452;
+  const hasil = orang(alat, { baju: jas, celana: std('#161c33', 0.7), kulit: W.kulit[0], rambut: W.rambut[0], gaya: 'peci', lengan: 'panjang', sepatu: std('#0b0c12', 0.22, 0.1), tambahan: depan });
   hasil.g.scale.setScalar(1.12); return hasil;
 }
