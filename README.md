@@ -2,7 +2,7 @@
 
 Kumpulan game jadul dan game baru yang langsung main di browser, dibuat dengan Vite, Svelte 5, dan Three.js.
 
-**Game baru:** Simulator Pejabat Konoha (3D), Menara Koperasi.
+**Game baru:** Simulator Pejabat Konoha (3D), Simulator Pejabat Konoha V2 (anime 2D), Menara Koperasi.
 **Game jadul:** Ular Jadul, Bola Mantul, Bola Turun, Tembak Angkasa, Puzzle Geser.
 
 ## Menjalankan
@@ -24,6 +24,7 @@ npm run cek:aset  # periksa aset 3D simulator
 | `src/*.svelte` | Halaman dan tampilan tiap game |
 | `src/lib/` | Aturan main dan mesin gambar |
 | `src/simulator/aset/` | Semua aset Simulator Pejabat Konoha, satu file per aset. Panduan mengubahnya ada di [README-nya](src/simulator/aset/README.md) |
+| `src/anime/` | Mesin gambar Simulator Pejabat Konoha V2 (Canvas 2D, semua digambar dengan kode). Aturan mainnya tetap `src/lib/totot.js`, dipakai bersama versi 3D |
 | `src/assets/` | Gambar untuk halaman depan dan Menara Koperasi |
 | `src/origin/` | Berkas Origin Design System |
 | `.claude/skills/impeccable/` | Skill Impeccable (lisensinya ada di folder itu) |
@@ -37,7 +38,7 @@ Tiap game punya halaman sendiri, contohnya `/simulator-pejabat-konoha/`. Alamat,
 Di `src/config.js`:
 
 - `TAUTAN_GIM`: alamat game kalau sudah online, dipakai tombol bagikan.
-- `SEMBUNYI`: game yang disembunyikan dulu. Sekarang Kriket dan Sudoku Mini.
+- `SEMBUNYI`: game yang disembunyikan dulu. Sekarang Kriket, Sudoku Mini, dan Simulator Pejabat Konoha V2 (versi anime).
 
 ## Hitungan pengunjung
 

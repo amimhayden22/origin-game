@@ -13,8 +13,8 @@ const HARI = [
 ];
 const campur = (a, b, t) => a + (b - a) * t, landai = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-// Jarak tempuh (meter) ke waktu: 0 = siang, 1 = senja, 2 = malam. Perjalanannya 3.000 m.
-export const waktuDi = (jarak) => Math.min(1, Math.max(0, (jarak - 350) / 850)) + Math.min(1, Math.max(0, (jarak - 1350) / 950));
+// Bagian perjalanan yang sudah ditempuh (0..1) ke waktu: 0 = siang, 1 = senja, 2 = malam.
+export const waktuDi = (bagian) => Math.min(1, Math.max(0, (bagian - 0.117) / 0.283)) + Math.min(1, Math.max(0, (bagian - 0.45) / 0.317));
 
 // Mengembalikan objek yang sama tiap kali dipanggil, jadi tidak ada sampah memori di tiap frame.
 export function buatHari() {

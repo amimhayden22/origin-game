@@ -10,10 +10,11 @@ export function bisa3d() {
   } catch { return false; }
 }
 
-export async function muat3d() {
+// lapor(0..1) dipanggil tiap ada yang selesai diunduh, untuk layar muatnya
+export async function muat3d(lapor = () => {}) {
   let m;
   try { m = await import('./totot3d.js'); } catch { await tunggu(700); m = await import('./totot3d.js'); }
-  return { m, gambar: await m.muatTekstur() };
+  lapor(0.4); return { m, gambar: await m.muatTekstur((x) => lapor(0.4 + 0.6 * x)) };
 }
 
 // Halaman yang tersimpan bisa menunjuk file 3D versi lama yang sudah dihapus. Ambil halaman terbarunya, lalu muat ulang.

@@ -1,4 +1,7 @@
-// ASET: langit. Digambar dengan shader: siang berawan, senja keemasan, malam dengan bintang dan bulan, gunung di kejauhan, dan mendung.
+// ASET (V4): langit. Digambar dengan shader: siang berawan, senja dengan pendar matahari dan awan bertepi terang, malam dengan bintang,
+// Bima Sakti, dan bulan berkawah, gunung di kejauhan, dan mendung.
+// Senja dan malam dihitung sebagai cahaya (linear), lalu tampak() mengubahnya ke warna layar seperti bahan lain di game. Siang, gunung, dan
+// mendung langsung berupa warna layar. Matahari dan bulan sengaja lebih terang dari 1 supaya tertangkap bloom.
 // Nilai dari mesin game: uSunDir dan uMoonDir (arah), uSiang (1 siang, 0 senja), uMalam (0 senja, 1 malam), uKabut (warna kabut), uMendung (0..1).
 // Wajib di uniforms: uTime, diisi mesin game untuk menggerakkan awan.
 // denganAwan = false dipakai untuk pantulan di cat mobil, jadi harus ringan.
@@ -49,52 +52,73 @@ export default (alat, { uSunDir, uMoonDir, uSiang, uMalam, uKabut, uMendung }, d
       return v;
     }
 
+    // pendar udara di sekitar matahari (fungsi fase Henyey-Greenstein)
+    float hgPhase(float cosTheta, float g) {
+      float g2 = g * g;
+      return (1.0 - g2) / (4.0 * 3.14159265 * pow(max(1.0 + g2 - 2.0 * g * cosTheta, 0.001), 1.5));
+    }
+
+    // cahaya linear ke warna layar: ACES filmic lalu sRGB, sama dengan yang dipakai renderer
+    vec3 tampak(vec3 c) {
+      c = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777) * (c * 1.8);
+      c = (c * (c + 0.0245786) - 0.000090537) / (c * (0.983729 * c + 0.4329510) + 0.238081);
+      c = clamp(mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602) * c, 0.0, 1.0);
+      return mix(pow(c, vec3(0.41666)) * 1.055 - 0.055, c * 12.92, vec3(lessThanEqual(c, vec3(0.0031308))));
+    }
+
     void main() {
       vec3 d = normalize(vDir);
       float y = clamp(d.y, 0.0, 1.0);
       float sunDot = max(dot(d, uSunDir), 0.0);
 
-      // gradasi vertikal langit senja Jakarta (~17.45)
-      vec3 cHorizon = vec3(0.97, 0.69, 0.45);
-      vec3 cLow     = vec3(0.95, 0.60, 0.40);
-      vec3 cPink    = vec3(0.80, 0.50, 0.46);
-      vec3 cPurple  = vec3(0.47, 0.40, 0.56);
-      vec3 cIndigo  = vec3(0.21, 0.27, 0.47);
-      vec3 cZenith  = vec3(0.09, 0.14, 0.31);
+      // gradasi langit senja
+      vec3 cHorizon = vec3(0.76, 0.24, 0.19);
+      vec3 cLow     = vec3(0.88, 0.22, 0.11);
+      vec3 cPink    = vec3(0.46, 0.11, 0.24);
+      vec3 cPurple  = vec3(0.08, 0.055, 0.22);
+      vec3 cIndigo  = vec3(0.018, 0.028, 0.11);
+      vec3 cZenith  = vec3(0.004, 0.008, 0.032);
 
-      vec3 col = mix(cHorizon, cLow, smoothstep(0.0, 0.07, y));
-      col = mix(col, cPink, smoothstep(0.07, 0.19, y));
-      col = mix(col, cPurple, smoothstep(0.19, 0.36, y));
-      col = mix(col, cIndigo, smoothstep(0.36, 0.62, y));
-      col = mix(col, cZenith, smoothstep(0.62, 1.0, y));
+      vec3 col = mix(cHorizon, cLow, smoothstep(0.0, 0.065, y));
+      col = mix(col, cPink, smoothstep(0.065, 0.19, y));
+      col = mix(col, cPurple, smoothstep(0.19, 0.37, y));
+      col = mix(col, cIndigo, smoothstep(0.37, 0.64, y));
+      col = mix(col, cZenith, smoothstep(0.64, 1.0, y));
 
       // pendar hangat melebar di sisi matahari
-      float warmBand = pow(sunDot, 3.0) * exp(-y * 3.8);
-      col += vec3(0.75, 0.34, 0.12) * warmBand * 0.72;
+      float mie = hgPhase(dot(d, uSunDir), 0.76) * 0.22;
+      float warmBand = pow(sunDot, 2.5) * exp(-y * 3.5);
+      col += vec3(1.15, 0.34, 0.08) * (warmBand * 0.68 + mie * exp(-y * 2.2));
 
       // matahari rendah menyilaukan di tengah, memudar halus tanpa tepi keras
-      float sunGlow = pow(sunDot, 16.0) * 0.42 + pow(sunDot, 95.0) * 0.95;
-      float sunCore = pow(sunDot, 750.0) * 3.6;
-      col += vec3(1.0, 0.56, 0.28) * sunGlow;
-      col += vec3(1.0, 0.94, 0.84) * sunCore;
+      float sunGlow = pow(sunDot, 16.0) * 0.48 + pow(sunDot, 100.0) * 1.45;
+      float sunCore = pow(sunDot, 820.0) * 6.5;
+      col += vec3(1.25, 0.45, 0.14) * sunGlow;
+      col += vec3(1.4, 1.25, 0.98) * sunCore;
 
-      // awan tipis tersinari dari bawah
+      // awan dua lapis, tipis dan bergumpal, tepinya terang di dekat matahari
       if (uClouds > 0.5 && d.y > 0.015) {
         vec2 uv = d.xz / (d.y + 0.16);
         vec2 drift = vec2(uTime * 0.008, uTime * 0.003);
-        float c1 = fbm(uv * 0.55 + drift);
-        float c2 = fbm(uv * 1.35 - drift * 0.6 + vec2(4.2, 1.8));
-        float cloud = smoothstep(0.47, 0.78, c1 * 0.72 + c2 * 0.35);
-        float fade = smoothstep(0.015, 0.14, d.y) * (1.0 - smoothstep(0.55, 0.92, d.y));
-        cloud *= fade * 0.62;
+        float c1 = fbm(uv * 0.52 + drift);
+        float c2 = fbm(uv * 1.38 - drift * 0.65 + vec2(4.2, 1.8));
+        float cirrus = smoothstep(0.56, 0.88, fbm(vec2(uv.x * 0.38, uv.y * 1.35) + drift * 0.5));
+        float density = c1 * 0.70 + c2 * 0.36;
+        float cloud = smoothstep(0.46, 0.78, density);
+        float fade = smoothstep(0.015, 0.13, d.y) * (1.0 - smoothstep(0.56, 0.92, d.y));
+        float silverRim = exp(-density * 2.6) * pow(sunDot, 3.0) * 2.4;
 
-        vec3 cloudDark = vec3(0.42, 0.34, 0.44);
-        vec3 cloudPink = vec3(0.93, 0.60, 0.48);
-        vec3 cloudGold = vec3(1.0, 0.82, 0.56);
-        vec3 cloudLit = mix(cloudPink, cloudGold, pow(sunDot, 2.5));
-        vec3 cloudCol = mix(cloudDark, cloudLit, smoothstep(0.35, 0.75, c2) * 0.7 + pow(sunDot, 3.0) * 0.35);
-        col = mix(col, cloudCol, cloud);
+        vec3 cloudDark = vec3(0.06, 0.04, 0.12);
+        vec3 cloudPink = vec3(0.84, 0.23, 0.20);
+        vec3 cloudGold = vec3(1.25, 0.64, 0.24);
+        vec3 cloudLit = mix(cloudPink, cloudGold, pow(sunDot, 2.0));
+        vec3 cloudCol = mix(cloudDark, cloudLit, smoothstep(0.34, 0.74, c2) * 0.74 + pow(sunDot, 2.6) * 0.38);
+        cloudCol += vec3(1.35, 0.76, 0.34) * silverRim * smoothstep(0.38, 0.60, density);
+
+        col = mix(col, mix(cloudPink, cloudGold, 0.5), cirrus * fade * 0.25);
+        col = mix(col, cloudCol, cloud * fade * 0.68);
       }
+      col = tampak(col) + vec3(1.0, 0.92, 0.78) * pow(sunDot, 750.0) * 3.2;
 
       // siang: langit biru tropis dengan awan bergumpal yang disinari dari sisi matahari
       if (uSiang > 0.001) {
@@ -109,31 +133,51 @@ export default (alat, { uSunDir, uMoonDir, uSiang, uMalam, uKabut, uMendung }, d
         col = mix(col, sg, uSiang);
       }
 
-      // malam: langit biru tua, bintang, dan bulan besar dengan bercak kawah
+      // malam: langit biru kelam, pita Bima Sakti samar, bintang dua ukuran, dan bulan besar berkawah
       if (uMalam > 0.001) {
-        vec3 mlm = mix(vec3(0.20, 0.17, 0.30), vec3(0.055, 0.075, 0.18), smoothstep(0.0, 0.22, y));
-        mlm = mix(mlm, vec3(0.012, 0.02, 0.06), smoothstep(0.2, 0.85, y));
-        vec2 sb = vec2(atan(d.x, -d.z), d.y) * 130.0; vec2 si = floor(sb); float sh = hash(si);
-        vec2 sp = fract(sb) - vec2(0.3 + 0.4 * hash(si + 3.0), 0.3 + 0.4 * hash(si + 9.0));
-        float bintang = step(0.93, sh) * smoothstep(0.16, 0.0, length(sp)) * (0.55 + 0.45 * sin(uTime * 2.0 + sh * 90.0));
-        mlm += vec3(0.85, 0.9, 1.0) * bintang * smoothstep(0.03, 0.14, y) * uClouds;
-        float md = max(dot(d, uMoonDir), 0.0);
-        mlm += vec3(0.42, 0.52, 0.8) * (pow(md, 60.0) * 0.16 + pow(md, 700.0) * 0.34);
-        vec3 mx = normalize(cross(vec3(0.0, 1.0, 0.0), uMoonDir)); vec2 mp = vec2(dot(d, mx), dot(d, cross(uMoonDir, mx))) / 0.036; float ml = length(mp);
-        if (md > 0.5 && ml < 1.1) {
-          float kawah = smoothstep(0.42, 0.7, fbm(mp * 1.9 + 4.0)) * 0.3 + smoothstep(0.5, 0.75, fbm(mp * 5.0 + 1.0)) * 0.1;
-          vec3 bln = vec3(1.22, 1.17, 1.04) * (1.0 - kawah) * mix(0.8, 1.0, sqrt(max(0.0, 1.0 - ml * ml)));
-          mlm = mix(mlm, bln, 1.0 - smoothstep(0.95, 1.02, ml));
+        vec3 mlm = mix(vec3(0.048, 0.036, 0.095), vec3(0.007, 0.012, 0.044), smoothstep(0.0, 0.22, y));
+        mlm = mix(mlm, vec3(0.0015, 0.003, 0.012), smoothstep(0.2, 0.85, y));
+        mlm += vec3(0.036, 0.022, 0.040) * exp(-y * 10.5);
+
+        if (uClouds > 0.5) {
+          // pita Bima Sakti samar di langit malam tinggi
+          float band = exp(-pow((d.x * 0.72 + d.y * 0.68 - 0.32) * 3.8, 2.0));
+          float milky = fbm(d.xz / (d.y + 0.45) * 2.2) * band * smoothstep(0.10, 0.45, y);
+          mlm += vec3(0.022, 0.028, 0.055) * milky;
+
+          vec2 sb = vec2(atan(d.x, -d.z), d.y) * 135.0; vec2 si = floor(sb); float sh = hash(si);
+          vec2 sp = fract(sb) - vec2(0.28 + 0.44 * hash(si + 3.0), 0.28 + 0.44 * hash(si + 9.0));
+          float kelip = 0.55 + 0.45 * sin(uTime * (1.8 + 2.4 * hash(si + 5.0)) + sh * 90.0);
+          float b1 = step(0.925, sh) * smoothstep(0.16, 0.0, length(sp)) * kelip;
+          vec3 warnaB = mix(vec3(0.70, 0.84, 1.15), vec3(1.15, 0.92, 0.68), step(0.975, sh));
+
+          vec2 sb2 = vec2(atan(d.x, -d.z), d.y) * 260.0; vec2 si2 = floor(sb2); float sh2 = hash(si2 + 19.0);
+          vec2 sp2 = fract(sb2) - vec2(0.5);
+          float b2 = step(0.955, sh2) * smoothstep(0.18, 0.0, length(sp2)) * 0.45;
+          mlm += (warnaB * b1 + vec3(0.62, 0.76, 1.0) * b2) * smoothstep(0.03, 0.15, y);
         }
+
+        float md = max(dot(d, uMoonDir), 0.0);
+        mlm += vec3(0.20, 0.30, 0.64) * (pow(md, 44.0) * 0.16 + pow(md, 580.0) * 0.45);
+        float tutup = 0.0;
         if (uClouds > 0.5 && d.y > 0.015) { // awan tipis keperakan dekat bulan
-          vec2 uv = d.xz / (d.y + 0.16); float c = smoothstep(0.5, 0.85, fbm(uv * 0.7 + vec2(uTime * 0.008, 2.0)));
-          mlm = mix(mlm, vec3(0.12, 0.14, 0.25) + vec3(0.4, 0.45, 0.6) * pow(md, 40.0) * 0.5, c * 0.45 * smoothstep(0.015, 0.14, d.y));
+          vec2 uv = d.xz / (d.y + 0.16);
+          float c = smoothstep(0.48, 0.84, fbm(uv * 0.68 + vec2(uTime * 0.008, 2.0)));
+          tutup = c * 0.52 * smoothstep(0.015, 0.14, d.y);
+          mlm = mix(mlm, vec3(0.020, 0.028, 0.065) + vec3(0.26, 0.36, 0.62) * pow(md, 28.0) * 0.55, tutup);
+        }
+        mlm = tampak(mlm);
+        vec3 mx = normalize(cross(vec3(0.0, 1.0, 0.0), uMoonDir)); vec2 mp = vec2(dot(d, mx), dot(d, cross(uMoonDir, mx))) / 0.037; float ml = length(mp);
+        if (md > 0.5 && ml < 1.1) {
+          float kawah = smoothstep(0.40, 0.70, fbm(mp * 2.0 + 4.0)) * 0.34 + smoothstep(0.48, 0.76, fbm(mp * 5.2 + 1.0)) * 0.14;
+          vec3 bln = vec3(1.24, 1.18, 1.03) * (1.0 - kawah) * mix(0.78, 1.0, sqrt(max(0.0, 1.0 - ml * ml)));
+          mlm = mix(mlm, bln, (1.0 - smoothstep(0.95, 1.02, ml)) * (1.0 - tutup * 0.7));
         }
         col = mix(col, mlm, smoothstep(0.1, 0.95, uMalam));
       }
 
       // mendung menutup matahari, bulan, dan bintang saat hujan
-      if (uMendung > 0.003) { vec2 um = d.xz / (max(d.y, 0.0) + 0.22); float gm = fbm(um * 0.9 + vec2(uTime * 0.03, 0.0)); vec3 awm = mix(mix(vec3(0.42, 0.37, 0.38), vec3(0.62, 0.66, 0.70), uSiang), vec3(0.075, 0.085, 0.13), uMalam) * (0.72 + 0.6 * gm); col = mix(col, awm, uMendung * 0.94); }
+      if (uMendung > 0.003) { vec2 um = d.xz / (max(d.y, 0.0) + 0.22); float gm = fbm(um * 0.85 + vec2(uTime * 0.028, 0.0)) * 0.68 + fbm(um * 1.9 - vec2(uTime * 0.016, 3.1)) * 0.32; vec3 awm = mix(mix(vec3(0.42, 0.37, 0.38), vec3(0.62, 0.66, 0.70), uSiang), vec3(0.075, 0.085, 0.13), uMalam) * (0.72 + 0.6 * gm); col = mix(col, awm, uMendung * 0.94); }
 
       // gunung samar di ujung jalan
       if (uClouds > 0.5 && d.z < 0.0 && d.y < 0.16) {

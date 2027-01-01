@@ -1,4 +1,6 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { posix, resolve } from 'node:path';
 import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { viteSingleFile } from 'vite-plugin-singlefile';
@@ -32,9 +34,62 @@ const halamanTerpisah = () => ({
   },
 });
 
+// Khusus dev (`npm run aset`): muat versi aset V1 (dari Git, commit ACUAN_V1), V2 (snapshot src/simulator/aset-v2/), dan V3 (snapshot
+// src/simulator/aset-v3/) agar aset.html dapat membandingkan 4 versi (V1 Asli | V2 | V3 + Skills | V4) tanpa ikut ke production build.
+const PREFIX_V1 = '/@aset-v1/', ACUAN_V1 = '9ddfadc'; // commit terakhir sebelum asetnya dirombak
+const SNAPSHOT = { '/@aset-v2/': 'src/simulator/aset-v2', '/@aset-v3/': 'src/simulator/aset-v3' };
+const asetBanding = () => {
+  let refV1 = null;
+  const cekRefV1 = () => {
+    if (refV1 !== null) return refV1;
+    try { execFileSync('git', ['cat-file', '-e', `${ACUAN_V1}:src/simulator/periksa.js`], { stdio: 'ignore' }); return (refV1 = ACUAN_V1); } catch { return (refV1 = ''); }
+  };
+  const ambilPrefix = (id) => [PREFIX_V1, ...Object.keys(SNAPSHOT)].find((p) => id?.startsWith(p)) ?? null;
+
+  return {
+    name: 'aset-banding',
+    apply: 'serve',
+    resolveId(source, importer) {
+      if (ambilPrefix(source)) return source;
+      const pref = ambilPrefix(importer);
+      if (pref && (source.startsWith('./') || source.startsWith('../'))) {
+        const asal = importer.slice(pref.length);
+        const target = posix.normalize(posix.join(posix.dirname(asal), source));
+        if (target.startsWith('src/simulator/aset/') && SNAPSHOT[pref] && !/\/(index|daftar)\.js$/.test(target)) {
+          // yang tidak berubah di V2 diambil dari V3; yang baru ada di V4 langsung dari file aktif, supaya impornya cocok
+          const punya = Object.keys(SNAPSHOT).slice(Object.keys(SNAPSHOT).indexOf(pref)).find((p) => existsSync(resolve(process.cwd(), SNAPSHOT[p], target.slice('src/simulator/aset/'.length))));
+          return punya ? punya + target : resolve(process.cwd(), target);
+        }
+        if (target.startsWith('src/simulator/aset/') || target === 'src/simulator/periksa.js') return pref + target;
+        return resolve(process.cwd(), target);
+      }
+      return null;
+    },
+    load(id) {
+      if (id.startsWith(PREFIX_V1)) {
+        const ref = cekRefV1();
+        if (!ref) return 'export const ASET = {}; export const periksa = () => null;';
+        return execFileSync('git', ['show', `${ref}:${id.slice(PREFIX_V1.length)}`], { encoding: 'utf8' });
+      }
+      const pref = ambilPrefix(id);
+      if (pref) {
+        const rel = id.slice(pref.length);
+        if (rel.startsWith('src/simulator/aset/')) {
+          const salinan = resolve(process.cwd(), SNAPSHOT[pref], rel.slice('src/simulator/aset/'.length));
+          if (existsSync(salinan)) return readFileSync(salinan, 'utf8');
+        }
+        const diskPath = resolve(process.cwd(), rel);
+        if (existsSync(diskPath)) return readFileSync(diskPath, 'utf8');
+        return 'export const ASET = {}; export const periksa = () => null;';
+      }
+      return null;
+    },
+  };
+};
+
 // `vite build` untuk web. `vite build --mode artefak` untuk satu berkas utuh (artefak claude.ai).
 export default defineConfig(({ mode }) =>
   mode === 'artefak'
     ? { base: './', build: { outDir: 'dist-artefak' }, plugins: [svelte(), viteSingleFile()] }
-    : { base: '/', plugins: [svelte(), halamanTerpisah()] },
+    : { base: '/', plugins: [svelte(), asetBanding(), halamanTerpisah()] },
 );

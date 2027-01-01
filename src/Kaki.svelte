@@ -1,5 +1,6 @@
 <script>
   import Merek from './Merek.svelte';
+  import { SEMBUNYI } from './config.js';
   import { alamat } from './lib/navigasi.js';
   let { buka } = $props();
   // klik biasa pindah tanpa memuat ulang; Ctrl/Cmd+klik tetap membuka tab baru
@@ -15,7 +16,7 @@
         <Merek />
         <p>Game jadul dan game baru. Gratis, langsung main.</p>
       </div>
-      <div><h4>Game baru</h4><ul><li>{@render tautan('totot', 'Simulator Pejabat Konoha')}</li><li>{@render tautan('menara', 'Menara Koperasi')}</li></ul></div>
+      <div><h4>Game baru</h4><ul><li>{@render tautan('totot', 'Simulator Pejabat Konoha')}</li>{#if !SEMBUNYI.includes('totot2')}<li>{@render tautan('totot2', 'Simulator Pejabat Konoha V2')}</li>{/if}<li>{@render tautan('menara', 'Menara Koperasi')}</li></ul></div>
       <div><h4>Game jadul</h4><ul><li>{@render tautan('ular', 'Ular Jadul')}</li><li>{@render tautan('bola', 'Bola Mantul')}</li><li>{@render tautan('gulir', 'Bola Turun')}</li><li>{@render tautan('angkasa', 'Tembak Angkasa')}</li><li>{@render tautan('puzzle', 'Puzzle Geser')}</li></ul></div>
       <div><h4>Bantuan</h4><ul><li>{@render tautan('cara', 'Cara Bermain')}</li><li>{@render tautan('privasi', 'Kebijakan Privasi')}</li><li>{@render tautan('syarat', 'Syarat Penggunaan')}</li></ul></div>
     </div>

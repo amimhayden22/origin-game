@@ -4,24 +4,204 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Aset Simulator Pejabat Konoha</title>
+<title>Aset Simulator Pejabat Konoha — Perbandingan 4 Versi</title>
 <!-- Halaman kerja, cuma ada saat `npm run aset` atau `npm run dev`. Tidak ikut ke web yang tayang. -->
 <style>
-  * { box-sizing: border-box; } body { margin: 0; height: 100dvh; display: grid; grid-template-columns: 250px 1fr; font: 500 15px/1.5 "Plus Jakarta Sans", system-ui, sans-serif; color: var(--color-text, #10162E); background: #F8F9FD; }
-  nav { overflow: auto; padding: 20px 12px; border-right: 1px solid #D9E0EE; background: #fff; } h1 { font: 700 20px/1.2 "League Spartan", sans-serif; margin: 0 8px 4px; } nav p { margin: 0 8px 12px; color: #4A5876; font-size: 13px; }
-  h2 { font-size: 13px; margin: 18px 8px 4px; color: #4A5876; } nav button { display: flex; justify-content: space-between; gap: 8px; width: 100%; padding: 8px; border: 0; border-radius: 8px; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
-  nav button:hover { background: #EEF2FA; } nav button[aria-current] { background: #10162E; color: #fff; } nav button span { font-size: 13px; color: #A3123A; font-weight: 700; } nav button[aria-current] span { color: #FFB3C1; }
-  main { position: relative; min-width: 0; } canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100dvh; display: grid; grid-template-columns: 256px 1fr; font: 500 15px/1.5 "Plus Jakarta Sans", system-ui, sans-serif; color: var(--color-text, #10162E); background: #F8F9FD; }
+  nav { overflow: auto; padding: 20px 12px; border-right: 1px solid #D9E0EE; background: #fff; }
+  h1 { font: 700 20px/1.2 "League Spartan", sans-serif; margin: 0 8px 4px; }
+  nav p { margin: 0 8px 12px; color: #4A5876; font-size: 13px; }
+  h2 { font-size: 13px; margin: 18px 8px 4px; color: #4A5876; }
+  nav button { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+  nav button:hover { background: #EEF2FA; }
+  nav button[aria-current] { background: #10162E; color: #fff; }
+  nav button .tag { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; flex-shrink: 0; }
+  nav button .tag--cek { background: #FDE8EE; color: #A3123A; }
+  nav button .tag--v3 { background: #DFF5EC; color: #0F5E3C; }
+  nav button .tag--v4 { background: #FDEBDD; color: #8A3A0C; }
+  nav button .tag--belum { background: #EEF1F7; color: #55627E; }
+  nav button[aria-current] .tag--cek { background: rgb(255 179 193 / .2); color: #FFB3C1; }
+  nav button[aria-current] .tag--v3 { background: rgb(148 242 194 / .2); color: #9CF2C4; }
+  nav button[aria-current] .tag--v4 { background: rgb(255 190 148 / .2); color: #FFC9A6; }
+  nav button[aria-current] .tag--belum { background: rgb(255 255 255 / .16); color: #D7DFEF; }
+  .tombol-ringkas { margin-bottom: 6px; border: 1px solid #D9E0EE !important; background: #F8F9FD !important; font-weight: 600; }
+  .tombol-ringkas[aria-current] { background: #10162E !important; border-color: #10162E !important; color: #fff; }
+
+  main { position: relative; min-width: 0; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  [hidden] { display: none !important; }
   :focus-visible { outline: 3px solid #2F6FB3; outline-offset: 2px; }
-  .info { position: absolute; left: 16px; top: 16px; max-width: 300px; padding: 12px 14px; border-radius: 12px; background: rgb(255 255 255 / .94); } .info h3 { font: 700 20px/1.2 "League Spartan", sans-serif; margin: 0 0 2px; } .info code { font-size: 12px; color: #4A5876; overflow-wrap: anywhere; } .info dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; margin: 10px 0 0; } .info dt { color: #4A5876; } .info dd { margin: 0; font-variant-numeric: tabular-nums; } .info ul { margin: 10px 0 0; padding-left: 18px; color: #A3123A; }
-  .atur { position: absolute; left: 16px; bottom: 16px; display: flex; flex-wrap: wrap; gap: 8px; } .atur button { min-height: 44px; padding: 0 16px; border: 1px solid #C3CDE0; border-radius: 999px; background: #fff; font: inherit; cursor: pointer; } .atur button[aria-pressed="true"] { background: #10162E; color: #fff; border-color: #10162E; }
-  @media (max-width: 720px) { body { grid-template: 38dvh 1fr / 1fr; } nav { border-right: 0; border-bottom: 1px solid #D9E0EE; } }
+
+  /* Pemisah & label mode 4 Versi (V1 | V2 | V3 | V4), 3 Versi, dan 2 Versi */
+  .pembatas { position: absolute; top: 0; bottom: 0; width: 2px; background: rgb(255 255 255 / .72); box-shadow: 0 0 12px rgb(16 22 46 / .35); pointer-events: none; z-index: 2; }
+  .label-v { position: absolute; top: 14px; transform: translateX(-50%); padding: 6px 12px; border-radius: 999px; font: 700 12px/1 "Plus Jakarta Sans", system-ui, sans-serif; letter-spacing: .03em; text-transform: uppercase; pointer-events: none; z-index: 3; box-shadow: 0 4px 16px rgb(16 22 46 / .2); white-space: nowrap; }
+  .label-v--1 { background: rgb(16 22 46 / .86); color: #E2E8F7; }
+  .label-v--2 { background: #2659A8; color: #fff; }
+  .label-v--3 { background: #126943; color: #fff; }
+  .label-v--4 { background: #8A3A0C; color: #fff; }
+
+  .info { position: absolute; left: 14px; bottom: 68px; max-width: 340px; padding: 12px 14px; border-radius: 12px; background: rgb(255 255 255 / .94); box-shadow: 0 6px 24px rgb(16 22 46 / .12); z-index: 4; }
+  .info h3 { font: 700 19px/1.2 "League Spartan", sans-serif; margin: 0 0 2px; }
+  .info code { font-size: 12px; color: #4A5876; overflow-wrap: anywhere; }
+  .info p.catatan { margin: 7px 0 0; font-size: 12px; line-height: 1.42; color: #2D3753; }
+  .info p.catatan strong { color: #0F5E3C; }
+  .info p.catatan--v4 strong { color: #8A3A0C; }
+  .info dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 9px 0 0; font-size: 13px; }
+  .info dt { color: #4A5876; }
+  .info dd { margin: 0; font-variant-numeric: tabular-nums; }
+  .info ul { margin: 8px 0 0; padding-left: 18px; color: #A3123A; }
+
+  .atur { position: absolute; left: 14px; right: 14px; bottom: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 7px; z-index: 4; pointer-events: none; }
+  .atur > * { pointer-events: auto; }
+  .atur button { min-height: 38px; padding: 0 13px; border: 1px solid #C3CDE0; border-radius: 999px; background: rgb(255 255 255 / .95); color: #10162E; font: 600 13px/1 "Plus Jakarta Sans", system-ui, sans-serif; cursor: pointer; }
+  .atur button:hover:not(:disabled) { background: #EEF2FA; }
+  .atur button[aria-pressed="true"] { background: #10162E; color: #fff; border-color: #10162E; }
+  .atur button:disabled { opacity: .42; cursor: not-allowed; }
+  .segmen { display: inline-flex; padding: 3px; border-radius: 999px; background: rgb(255 255 255 / .95); border: 1px solid #C3CDE0; gap: 2px; }
+  .segmen button { min-height: 32px; padding: 0 11px; border: 0; background: transparent; }
+
+  /* Panel tabel status pembaruan aset (tampil langsung saat pertama kali dibuka) */
+  .ringkasan { height: 100%; overflow: auto; padding: 28px 30px 48px; background: #F8F9FD; }
+  .ringkasan__wadah { max-width: 1240px; margin: 0 auto; }
+  .ringkasan__kepala { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 20px; }
+  .ringkasan__kepala h2 { font: 700 28px/1.15 "League Spartan", sans-serif; color: #10162E; margin: 0 0 4px; }
+  .ringkasan__kepala p { margin: 0; color: #4A5876; max-width: 76ch; }
+
+  .kartu-kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .kpi { padding: 14px 16px; border-radius: 12px; background: #fff; border: 1px solid #D9E0EE; }
+  .kpi__label { font-size: 12px; color: #4A5876; margin-bottom: 4px; }
+  .kpi__nilai { font: 700 23px/1.15 "League Spartan", sans-serif; font-variant-numeric: tabular-nums; }
+  .kpi__nilai--ok { color: #126943; }
+  .kpi__nilai--belum { color: #8A5300; }
+
+  .saring { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .saring button { min-height: 36px; padding: 0 14px; border: 1px solid #C3CDE0; border-radius: 999px; background: #fff; color: #10162E; font: 600 13px/1 "Plus Jakarta Sans", system-ui, sans-serif; cursor: pointer; }
+  .saring button:hover { background: #EEF2FA; }
+  .saring button[aria-pressed="true"] { background: #10162E; border-color: #10162E; color: #fff; }
+
+  .tabel-bungkus { overflow-x: auto; background: #fff; border: 1px solid #D9E0EE; border-radius: 14px; box-shadow: 0 2px 12px rgb(16 22 46 / .04); }
+  table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13.5px; }
+  thead th { position: sticky; top: 0; background: #F1F4FA; color: #4A5876; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 12px 13px; border-bottom: 1px solid #D9E0EE; white-space: nowrap; }
+  tbody td { padding: 11px 13px; border-bottom: 1px solid #EAEEF7; vertical-align: top; }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr.bisa-klik { cursor: pointer; }
+  tbody tr.bisa-klik:hover { background: #F6F8FD; }
+  .nama-aset { font-weight: 700; color: #10162E; }
+  .berkas-aset { display: block; font-size: 11.5px; color: #55627E; margin-top: 2px; word-break: break-word; }
+  .ket-aset { color: #2D3753; max-width: 44ch; line-height: 1.42; }
+  .ket-aset .ket-v3 { margin-top: 5px; color: #0F5235; }
+  .ket-aset .ket-v4 { margin-top: 5px; color: #8A3A0C; }
+  .ket-aset b { font-weight: 700; }
+  .cek-aset { font-size: 12px; color: #4A5876; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .cek-aset small { display: block; color: #6B7894; margin-top: 2px; }
+  .cek-aset--gagal { color: #A3123A; font-weight: 700; }
+
+  .lencana { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+  .lencana::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .lencana--sudah { background: #DFF5EC; color: #0F5E3C; }
+  .lencana--v4 { background: #FDEBDD; color: #8A3A0C; }
+  .lencana--belum { background: #FFF2DC; color: #8A5300; }
+  .lencana--tetap { background: #EEF1F7; color: #4A5876; }
+
+  .lihat-btn { min-height: 34px; padding: 0 11px; border: 1px solid #C3CDE0; border-radius: 8px; background: #fff; color: #10162E; font: 600 12.5px/1 "Plus Jakarta Sans", system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
+  .lihat-btn--banding { background: #10162E; border-color: #10162E; color: #fff; }
+  .lihat-btn:hover { background: #126943; border-color: #126943; color: #fff; }
+  .tanpa-3d { font-size: 12px; color: #7C88A3; }
+
+  /* Pratinjau tekstur dan suara */
+  .galeri__kepala { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; margin-bottom: 20px; }
+  .galeri__kepala > div { flex: 1 1 320px; }
+  .galeri__kepala h2 { font: 700 28px/1.15 "League Spartan", sans-serif; color: #10162E; margin: 0 0 4px; }
+  .galeri__kepala p { margin: 0; color: #4A5876; max-width: 70ch; }
+  .galeri__baris { display: grid; grid-template-columns: minmax(180px, .8fr) 1fr 1fr; gap: 18px; padding: 18px; margin-bottom: 14px; background: #fff; border: 1px solid #D9E0EE; border-radius: 14px; }
+  .galeri__teks h3 { font: 700 19px/1.2 "League Spartan", sans-serif; color: #10162E; margin: 0; }
+  .galeri__teks p { margin: 8px 0 0; color: #2D3753; font-size: 13.5px; line-height: 1.45; }
+  .petak { margin: 0; min-width: 0; }
+  .petak__gambar { aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; background: #E4E9F4; }
+  .petak__gambar--bening { background: repeating-conic-gradient(#D5DCEA 0 25%, #F3F6FC 0 50%) 0 0 / 22px 22px; }
+  .petak__isi { width: 100%; aspect-ratio: 1; background-repeat: repeat; background-position: 0 0; transform-origin: 0 0; }
+  .petak__gambar--bening .petak__isi { height: 100%; aspect-ratio: auto; background-repeat: no-repeat; background-position: center; }
+  .galeri--besar .petak__isi { transform: scale(3.4); }
+  .petak__gelombang { display: block; width: 100%; height: 96px; border-radius: 10px; background: #EEF3FB; margin-bottom: 8px; }
+  .petak audio { display: block; width: 100%; }
+  .petak figcaption { margin-top: 7px; font-size: 12.5px; font-weight: 600; color: #4A5876; }
+
+  @media (max-width: 820px) {
+    .galeri__baris { grid-template-columns: 1fr 1fr; }
+    .galeri__teks { grid-column: 1 / -1; }
+    body { grid-template: 34dvh 1fr / 1fr; }
+    nav { border-right: 0; border-bottom: 1px solid #D9E0EE; }
+    .ringkasan { padding: 18px 16px 32px; }
+    .info { max-width: 240px; padding: 9px 11px; }
+  }
 </style>
 </head>
 <body>
-<nav aria-label="Daftar aset"><h1>Aset simulator</h1><p>Geser untuk memutar, gulir untuk mendekat. Halaman ini memuat ulang sendiri begitu filenya diubah.</p><div id="daftar"></div></nav>
-<main><canvas id="kanvas" aria-label="Pratinjau aset"></canvas><section class="info" id="info" aria-live="polite"></section>
-<div class="atur"><button type="button" id="malam" aria-pressed="false">Malam</button><button type="button" id="gerak" aria-pressed="true">Gerakkan</button><button type="button" id="acuan" aria-pressed="true">Orang acuan 1,7 m</button><button type="button" id="ulang">Buat ulang</button></div></main>
+<nav aria-label="Daftar aset">
+  <h1>Aset simulator</h1>
+  <p>Bandingkan versi aset secara langsung: V1 (Asli), V2 (Pembaruan), V3 (+ Three.js Skills r188), dan V4 (bentuk membulat).</p>
+  <button type="button" id="ke-status" class="tombol-ringkas"><span>Tabel status 4 versi</span></button>
+  <div id="daftar"></div>
+</nav>
+<main>
+  <section class="ringkasan" id="ringkasan" aria-label="Tabel status pembaruan aset">
+    <div class="ringkasan__wadah">
+      <div class="ringkasan__kepala">
+        <div>
+          <h2>Status Pembaruan Aset Simulator (V1 &rarr; V2 &rarr; V3 &rarr; V4)</h2>
+          <p>Ringkasan seluruh aset Simulator Pejabat Konoha — versi asli (V1), pembaruan pertama (V2), versi yang memakai <code>CloudAI-X/threejs-skills</code> r188 (V3), dan versi berbentuk membulat (V4). Klik baris aset 3D untuk membandingkannya berdampingan.</p>
+        </div>
+      </div>
+      <div class="kartu-kpi" id="kpi"></div>
+      <div class="saring" id="saring" role="group" aria-label="Filter tabel status"></div>
+      <div class="tabel-bungkus">
+        <table>
+          <thead>
+            <tr>
+              <th>Kategori</th>
+              <th>Aset &amp; File</th>
+              <th>Status</th>
+              <th>Perubahan tiap versi</th>
+              <th>Segitiga (V1 &rarr; terbaru)</th>
+              <th>Pratinjau</th>
+            </tr>
+          </thead>
+          <tbody id="isi-tabel"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="ringkasan galeri" id="galeri" aria-label="Pratinjau tekstur dan suara" hidden></section>
+
+  <canvas id="kanvas" aria-label="Pratinjau aset" hidden></canvas>
+  <div class="pembatas" id="pembatas-1" hidden></div>
+  <div class="pembatas" id="pembatas-2" hidden></div>
+  <div class="pembatas" id="pembatas-3" hidden></div>
+  <span class="label-v label-v--1" id="label-v1" hidden>V1 &middot; Asli</span>
+  <span class="label-v label-v--2" id="label-v2" hidden>V2 &middot; Pembaruan</span>
+  <span class="label-v label-v--3" id="label-v3" hidden>V3 &middot; + Three.js Skills</span>
+  <span class="label-v label-v--4" id="label-v4" hidden>V4 &middot; Bentuk membulat</span>
+
+  <section class="info" id="info" aria-live="polite" hidden></section>
+  <div class="atur" id="atur" hidden>
+    <button type="button" id="kembali-tabel">&larr; Tabel</button>
+    <div class="segmen" role="group" aria-label="Mode perbandingan versi">
+      <button type="button" id="mode-semua" aria-pressed="true" title="Tampilkan semua versi berdampingan (tombol 1)">Semua versi</button>
+      <button type="button" id="mode-2v" aria-pressed="false" title="Bandingkan dua versi terakhir (tombol 2)">V2 vs V3</button>
+      <button type="button" id="mode-v1" aria-pressed="false" title="Versi 1 Asli (tombol 3)">V1</button>
+      <button type="button" id="mode-v2" aria-pressed="false" title="Versi 2 (tombol 4)">V2</button>
+      <button type="button" id="mode-v3" aria-pressed="false" title="Versi 3 + Skills (tombol 5)">V3</button>
+      <button type="button" id="mode-v4" aria-pressed="false" title="Versi 4 bentuk membulat (tombol 6)">V4</button>
+    </div>
+    <button type="button" id="toggle-info" aria-pressed="true">Info</button>
+    <button type="button" id="malam" aria-pressed="false">Malam</button>
+    <button type="button" id="gerak" aria-pressed="true">Gerakkan</button>
+    <button type="button" id="acuan" aria-pressed="true">Orang acuan</button>
+    <button type="button" id="ulang">Buat ulang</button>
+  </div>
+</main>
 <script type="module" src="/src/simulator/pameran.js"></script>
 </body>
 </html>

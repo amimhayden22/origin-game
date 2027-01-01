@@ -1,12 +1,60 @@
-// ASET: kerb hitam putih di pinggir aspal.
+// ASET (V4): kerb hitam putih di pinggir aspal, sisi atasnya miring menghadap jalan.
 // Wajib dikembalikan: { geo, bahan }. geo sudah berisi sisi kiri dan kanan, sepanjang satu potongan jalan (UKURAN.POTONG = 60 m), dan harus menyambung
 // rapi di ujung-ujungnya. Mesin game mengulangnya sepanjang jalan.
 import * as THREE from 'three';
-import { lajur } from './bagian/lajur.js';
 
 export default function kerb(alat) {
-  const { UKURAN: { BAHU }, acak, bidang, permukaan } = alat;
-  const kerbTex = bidang(64, 256, (x, w, h) => { x.fillStyle = '#d9d7cf'; x.fillRect(0, 0, w, h); x.fillStyle = '#23262f'; x.fillRect(0, 0, w, h / 2); for (let i = 0; i < 260; i++) { x.fillStyle = Math.random() < 0.5 ? 'rgba(20,18,16,.16)' : 'rgba(255,255,255,.07)'; x.fillRect(Math.random() * w, Math.random() * h, acak(1, 7), acak(1, 5)); } for (const y of [0, h / 2]) { x.fillStyle = 'rgba(0,0,0,.45)'; x.fillRect(0, y, w, 2); } }); kerbTex.wrapS = kerbTex.wrapT = THREE.RepeatWrapping;
-  kerbTex.anisotropy = 2;
-  return { geo: lajur(alat, 0.2, 0.25, BAHU + 0.08, 0.05, 0.4, 2), bahan: permukaan('#ffffff', { map: kerbTex, kuat: 1.2, kasar: [0.8, 0.5] }) };
+  const { UKURAN: { BAHU, POTONG }, acak, bidang, mergeGeometries, permukaan, sekali } = alat;
+
+  const bahan = sekali('bahanKerbV4', () => {
+    const kerbTex = bidang(128, 512, (x, w, h) => {
+      x.fillStyle = '#e0ddd4'; x.fillRect(0, 0, w, h);
+      x.fillStyle = '#1f232d'; x.fillRect(0, 0, w, h / 2);
+      for (let i = 0; i < 680; i++) {
+        x.fillStyle = Math.random() < 0.52 ? 'rgba(18,16,14,0.16)' : 'rgba(255,255,255,0.08)';
+        x.fillRect(Math.random() * w, Math.random() * h, acak(1, 6), acak(1, 5));
+      }
+      for (const y of [0, h / 2]) {
+        x.fillStyle = 'rgba(0,0,0,0.54)'; x.fillRect(0, y, w, 4);
+        x.fillStyle = 'rgba(255,255,255,0.14)'; x.fillRect(0, y + 4, w, 2);
+      }
+      const grad = x.createLinearGradient(0, 0, w * 0.35, 0);
+      grad.addColorStop(0, 'rgba(12,14,20,0.34)'); grad.addColorStop(1, 'rgba(12,14,20,0)');
+      x.fillStyle = grad; x.fillRect(0, 0, w * 0.35, h);
+    });
+    kerbTex.wrapS = kerbTex.wrapT = THREE.RepeatWrapping;
+    kerbTex.anisotropy = 4;
+    return permukaan('#ffffff', { map: kerbTex, kuat: 1.6, kasar: [0.82, 0.52] });
+  });
+
+  // profil kanstin miring menghadap jalan (lebar 0.20 m, tinggi 0.25 m, y = -0.075..0.175)
+  const buatSisi = (a) => {
+    const xDalam = BAHU - 0.02, xMiring = BAHU + 0.04, xLuar = BAHU + 0.18;
+    const yBawah = -0.075, yTekuk = 0.11, yAtas = 0.175;
+    const profil = [
+      [xDalam, yBawah, 0.0],
+      [xDalam, yTekuk, 0.26],
+      [xMiring, yAtas, 0.45],
+      [xLuar, yAtas, 0.72],
+      [xLuar, yBawah, 1.0],
+    ];
+    const P = [], N = [], U = [];
+    const z0 = -POTONG / 2, z1 = POTONG / 2, v0 = z0 / 2, v1 = z1 / 2;
+    for (let i = 0; i < profil.length - 1; i++) {
+      const [xA, yA, uA] = profil[i], [xB, yB, uB] = profil[i + 1];
+      const dx = (xB - xA) * a, dy = yB - yA, l = Math.hypot(dx, dy) || 1;
+      const nx = (a > 0 ? -dy : dy) / l, ny = (a > 0 ? dx : -dx) / l;
+      const pts = [[a * xA, yA, z0], [a * xA, yA, z1], [a * xB, yB, z1], [a * xB, yB, z0]];
+      const uvs = [[uA, v0], [uA, v1], [uB, v1], [uB, v0]];
+      const urut = a > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2];
+      for (const j of urut) { P.push(...pts[j]); N.push(nx, ny, 0); U.push(...uvs[j]); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+    return g;
+  };
+
+  return { geo: mergeGeometries([buatSisi(-1), buatSisi(1)]), bahan };
 }

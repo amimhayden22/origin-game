@@ -67,6 +67,8 @@ export class Rakit {
   }
   // kotak dengan tepi tumpul; yang tipis dibiarkan siku karena tepinya tidak akan kelihatan
   kotak(bahan, w, h, d, x, y, z, rx, ry, rz) { const t = Math.min(w, h, d); return this.tambah(bahan, t < 0.07 ? new THREE.BoxGeometry(w, h, d) : new RoundedBoxGeometry(w, h, d, 1, Math.min(0.03, t * 0.22)), x, y, z, rx, ry, rz); }
+  // kotak bersudut siku, 12 segitiga: untuk benda besar yang jauh atau yang jumlahnya banyak, seperti gedung dan rangka papan jalan
+  siku(bahan, w, h, d, x, y, z, rx, ry, rz) { return this.tambah(bahan, new THREE.BoxGeometry(w, h, d), x, y, z, rx, ry, rz); }
   // kotak bersudut bulat dengan jari-jari r
   bulat(bahan, w, h, d, x, y, z, r = 0.05, rx, ry, rz, halus = 1) { return this.tambah(bahan, new RoundedBoxGeometry(w, h, d, halus, r), x, y, z, rx, ry, rz); }
   // batang meruncing dari titik a ke titik b dengan ujung membulat: lengan, kaki, rangka
@@ -122,8 +124,8 @@ async function muatGambar(n, u, kali = 4) {
     catch (e) { if (k >= kali) throw e; await new Promise((o) => setTimeout(o, 500 * k)); }
   }
 }
-export async function muatTekstur() {
-  const hasil = {}; await Promise.all(Object.entries(TEKSTUR).map(async ([n, u]) => { hasil[n] = await muatGambar(n, u); })); return hasil;
+export async function muatTekstur(lapor = () => {}) {
+  const hasil = {}, semua = Object.entries(TEKSTUR); let sudah = 0; await Promise.all(semua.map(async ([n, u]) => { hasil[n] = await muatGambar(n, u); lapor(++sudah / semua.length); })); return hasil;
 }
 
 // citra = hasil muatTekstur(), anisotropi = batas dari kartu grafis, mutu = nama preset di mutu.js: 'rendah', 'sedang', atau 'tinggi'
