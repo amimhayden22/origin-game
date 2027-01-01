@@ -1,10 +1,12 @@
 <script>
   import { onMount } from 'svelte';
   import gambarTotot from './assets/kartu-pejabat.webp';
+  import gambarTotot2 from './assets/kartu-pejabat-v2.webp';
   import gambarMenara from './assets/kartu-menara.webp';
   import Bagikan from './Bagikan.svelte';
   import Ikon from './Ikon.svelte';
   import AksesIsi from './AksesIsi.svelte';
+  import { SEMBUNYI } from './config.js';
   import { ularDemo } from './lib/ularDemo.js';
   import { lukis } from './lib/lukis.js';
   import { buatBola } from './lib/bola.js';
@@ -38,7 +40,7 @@
       <h1>Dulu main ular, sekarang ngawal pejabat.</h1>
       <p>Game jadul yang bikin kangen dan game baru yang ga kalah seru, kumpul di satu tempat. Gratis, ga usah daftar, langsung main di HP atau laptop.</p>
       <div class="cluster">
-        <button class="btn btn--accent btn--lg" type="button" onclick={kePilihan}>Gas main</button>
+        <button class="btn btn--accent" type="button" onclick={kePilihan}>Gas main</button>
       </div>
     </div>
     <button class="lcd" type="button" onclick={() => buka('ular')} aria-label="Main Ular Jadul">
@@ -68,6 +70,15 @@
         <button class="btn btn--primary" type="button" onclick={() => buka('menara')} aria-label="Main Menara Koperasi"><Ikon nama="play" />Main</button>
       </div>
     </article>
+    {#if !SEMBUNYI.includes('totot2')}
+    <article class="kartu kartu--anime">
+      <img src={gambarTotot2} alt="Versi anime: pejabat melambai dari atap mobil K 1 waktu matahari terbenam, di jalan berderet pohon bunga merah muda" width="1440" height="900" loading="lazy" />
+      <div class="kartu__isi">
+        <div><h3>Simulator Pejabat Konoha V2</h3><p>Versi anime 2D. Aturannya sama, gambarnya baru: dari siang cerah, senja, sampai malam berbintang.</p></div>
+        <button class="btn btn--primary" type="button" onclick={() => buka('totot2')} aria-label="Main Simulator Pejabat Konoha V2"><Ikon nama="play" />Main</button>
+      </div>
+    </article>
+    {/if}
   </div>
 </section>
 
@@ -97,7 +108,7 @@
       <ul>
         <li><Ikon nama="keyboard" />Semua game bisa dimainkan pakai keyboard.</li>
         <li><Ikon nama="message" />Kabar penting di game muncul sebagai tulisan, jadi tetap bisa main tanpa suara.</li>
-        <li><Ikon nama="accessibility" />Pengaturan ini juga ada di pojok atas, kapan pun kamu butuh.</li>
+        <li><Ikon nama="accessibility" />Pengaturan ini juga ada di tombol Tampilan di pojok atas, kapan pun kamu butuh.</li>
       </ul>
     </div>
     <div class="card ramah__atur" role="group" aria-label="Pengaturan aksesibilitas"><AksesIsi /></div>
@@ -110,3 +121,7 @@
     <div class="cta-band__end"><Bagikan kelas="btn--primary" label="Ajak temen" teks="Ada Ular Jadul, ada juga simulator ngawal pejabat 3D. Gratis, langsung main. Adu skor yuk!" /></div>
   </div>
 </section>
+
+<style>
+  @media (min-width: 62rem) { .kartu--anime { grid-column: 1 / -1; } }
+</style>

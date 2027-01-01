@@ -12,7 +12,7 @@
   <div><strong>Ukuran tulisan</strong><span>Berlaku di semua halaman.</span></div>
   <div class="segmented" role="group" aria-label="Ukuran tulisan">
     {#each [['biasa', 'Biasa'], ['besar', 'Besar'], ['jumbo', 'Jumbo']] as [n, l] (n)}
-      <button type="button" aria-pressed={akses.teks === n} onclick={() => (akses.teks = n)}>{l}</button>
+      <button type="button" aria-pressed={akses.teks === n} onclick={() => (akses.teks = n)}><span><span class="huruf huruf--{n}" aria-hidden="true">A</span>{l}</span></button>
     {/each}
   </div>
 </div>

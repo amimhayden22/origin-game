@@ -1,4 +1,5 @@
-// ASET: trotoar tempat orang berjalan, 3,4 m di luar kerb. Teksturnya aset/tekstur/trotoar.webp.
+// ASET (V4): trotoar tempat orang berjalan, 3,4 m di luar kerb. Teksturnya aset/tekstur/trotoar-v2.webp, sudah termasuk jalur pemandu
+// kuning dan lis tepinya, jadi tidak perlu ditambah bentuk lagi.
 // Wajib dikembalikan: { geo, bahan }. geo sudah berisi sisi kiri dan kanan, sepanjang satu potongan jalan (UKURAN.POTONG = 60 m), dan harus menyambung
 // rapi di ujung-ujungnya. Mesin game mengulangnya sepanjang jalan.
 import { lajur } from './bagian/lajur.js';

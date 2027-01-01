@@ -21,7 +21,8 @@
 
   let halaman = $state(bacaHalaman());
 
-  const GIM = ['puzzle', 'menara', 'bola', 'ular', 'gulir', 'angkasa', 'totot', 'kriket', 'sudoku'];
+  const GIM = ['puzzle', 'menara', 'bola', 'ular', 'gulir', 'angkasa', 'totot', 'totot2', 'kriket', 'sudoku'];
+  const PUNYA_ATUR = ['totot', 'totot2']; // sudah punya jalan ke dialog Tampilan lewat Pengaturan di dalam gamenya
   let penuh = $state(false), bungkus = $state(null);
   async function keluarPenuh() {
     penuh = false;
@@ -67,12 +68,7 @@
       <Merek />
     </button>
     <div class="site-header__actions">
-      <button class="btn btn--outline-secondary btn--sm tombol-akses" type="button" onclick={bukaAkses} aria-label="Aksesibilitas"><Ikon nama="accessibility" /><span>Aksesibilitas</span></button>
-      <div class="segmented segmented--icons" role="group" aria-label="Tema">
-        <button type="button" data-theme-choice="light" aria-label="Terang" aria-pressed="false"><Ikon nama="sun" /></button>
-        <button type="button" data-theme-choice="system" aria-label="Ikuti sistem" aria-pressed="true"><Ikon nama="monitor" /></button>
-        <button type="button" data-theme-choice="dark" aria-label="Gelap" aria-pressed="false"><Ikon nama="moon" /></button>
-      </div>
+      <button class="btn btn--outline-secondary tombol-akses" type="button" onclick={bukaAkses} aria-label="Tampilan dan aksesibilitas" aria-haspopup="dialog"><Ikon nama="accessibility" /><span>Tampilan</span></button>
     </div>
   </div>
 </header>
@@ -80,6 +76,9 @@
 <main class="container" id="isi" tabindex="-1" class:utama--menu={halaman === 'menu'}>
   <div class="bungkus" class:bungkus--penuh={penuh} bind:this={bungkus}>
   {#if GIM.includes(halaman)}
+    {#if penuh && !PUNYA_ATUR.includes(halaman)}
+      <button class="btn btn--ghost btn--icon btn--sm bungkus__akses" type="button" onclick={bukaAkses} aria-label="Tampilan dan aksesibilitas" aria-haspopup="dialog" title="Tampilan dan aksesibilitas"><Ikon nama="accessibility" /></button>
+    {/if}
     <button class="btn btn--ghost btn--icon btn--sm bungkus__penuh" type="button" onclick={togglePenuh} aria-pressed={penuh} aria-label={penuh ? 'Keluar dari layar penuh' : 'Layar penuh'} title={penuh ? 'Keluar layar penuh (F)' : 'Layar penuh (F)'}><Ikon nama={penuh ? 'minimize' : 'maximize'} /></button>
   {/if}
   {#if halaman === 'puzzle'}
@@ -96,6 +95,8 @@
     <Angkasa kembali={() => buka('menu')} />
   {:else if halaman === 'totot'}
     <Totot kembali={() => buka('menu')} penuhkan={() => { if (!penuh && matchMedia('(pointer: coarse)').matches) togglePenuh(); }} />
+  {:else if halaman === 'totot2'}
+    {#await import('./TototAnime.svelte') then { default: TototAnime }}<TototAnime kembali={() => buka('menu')} penuhkan={() => { if (!penuh && matchMedia('(pointer: coarse)').matches) togglePenuh(); }} />{/await}
   {:else if halaman === 'kriket'}
     <Kriket kembali={() => buka('menu')} />
   {:else if halaman === 'sudoku'}

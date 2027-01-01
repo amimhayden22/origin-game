@@ -14,7 +14,7 @@
     bulan: { tombol: 'Per bulan', judul: 'Pengunjung 12 bulan terakhir', nama: 'Bulan', isi: Array.from({ length: 12 }, (_, i) => { const m = thn * 12 + bln - 1 - (11 - i); return `${Math.floor(m / 12)}-${String((m % 12) + 1).padStart(2, '0')}`; }), label: (k) => tgl(k + '-01', { month: 'short', year: '2-digit' }) },
     tahun: { tombol: 'Per tahun', judul: 'Pengunjung per tahun', nama: 'Tahun', isi: Array.from({ length: thn - +MULAI.slice(0, 4) + 1 }, (_, i) => String(+MULAI.slice(0, 4) + i)), label: (k) => k },
   };
-  const game = ['totot', 'menara', 'ular', 'bola', 'gulir', 'angkasa', 'puzzle', 'kriket', 'sudoku'].filter((g) => !SEMBUNYI.includes(g));
+  const game = ['totot', 'totot2', 'menara', 'ular', 'bola', 'gulir', 'angkasa', 'puzzle', 'kriket', 'sudoku'].filter((g) => !SEMBUNYI.includes(g));
   // sebelum mulai dihitung pasti nol, jadi ga usah ditanyakan
   const perlu = (r) => RENTANG[r].isi.filter((k) => k >= MULAI.slice(0, k.length)).map((k) => `${r}-${k}`);
   const kini3 = [`hari-${kini}`, `bulan-${kini.slice(0, 7)}`, `tahun-${thn}`], kunciGame = game.map((g) => 'game-' + g);

@@ -1,29 +1,42 @@
-// ASET: truk boks dengan tulisan di pintu belakang. Ukuran sekitar 2,3 x 2,7 x 6,8 m, menghadap -z, roda menyentuh y = 0.
+// ASET (V4): truk ekspedisi berkabin membulat, bak kayu bergambar warna-warni, dan terpal melengkung.
+// Ukuran sekitar 2,3 x 2,7 x 6,8 m, menghadap -z, roda menyentuh y = 0. Pelat kosong, tanpa nomor.
 import * as THREE from 'three';
+import { selubung } from '../orang/orang.js';
+import { BAK, bahanTruk, dasarTruk, pintuTruk } from './bagian/truk-dasar.js';
 
 export default function truk(alat, { warna = '#d9553f' } = {}) {
-  const { PI, pilih, sekali, Rakit, tulisan, bayang, cat, std } = alat;
-  const bakTeks = sekali('bakTruk', () => ['SABAR YA BOS', 'PELAN ASAL SAMPAI', 'JANGAN DISALIP'].map((t) => tulisan(t, 512, 160, '#e7bb45', '#151e3f', '700 44px "League Spartan", sans-serif', '#151e3f')));
-  const k = new Rakit(), bak = sekali('warnaBak', () => ({ bak: std('#d5d8dc', 0.42, 0.25), rusuk: std('#b3b8bf', 0.4, 0.35) }));
-  // kabin: hidung tegak dengan kaca depan miring, atap membulat
-  k.profil('cat', [[1.62, 0.52], [1.62, 2.18], [1.75, 2.34], [2.5, 2.38], [2.78, 2.24], [3.16, 1.5], [3.3, 1.36], [3.34, 0.62], [3.24, 0.5]], 2.06, 0.1);
-  k.bulat('gelap', 1.9, 0.9, 0.03, 0, 1.905, -3.062, 0.014, 0.474).bulat('kaca', 1.8, 0.78, 0.03, 0, 1.915, -3.082, 0.014, 0.474).kotak('gelap', 0.7, 0.012, 0.012, -0.35, 1.64, -3.235, 0.474, 0, 0.35).kotak('gelap', 0.7, 0.012, 0.012, 0.4, 1.64, -3.235, 0.474, 0, 0.35);
-  k.bulat('cat', 1.9, 0.3, 0.7, 0, 2.5, -2.02, 0.12).bulat('gelap', 1.5, 0.05, 0.22, 0, 2.33, -2.93, 0.02, 0.3); // spoiler dan pelindung silau
-  k.bulat('grille', 1.35, 0.3, 0.06, 0, 1.12, -3.43, 0.02).bulat('gelap', 2.12, 0.28, 0.2, 0, 0.56, -3.4, 0.07); for (const y of [1.04, 1.12, 1.2]) k.kotak('krom', 1.26, 0.018, 0.03, 0, y, -3.47);
-  // sasis, tangki, dan boks
-  for (const a of [-1, 1]) k.kotak('gelap', 0.12, 0.2, 5, a * 0.42, 0.66, 0.85);
-  k.bulat('bak', 2.26, 2.0, 4.92, 0, 1.8, 0.95, 0.06).bulat('rusuk', 2.3, 0.1, 4.96, 0, 0.82, 0.95, 0.03);
-  for (let i = 0; i < 8; i++) for (const a of [-1, 1]) k.kotak('rusuk', 0.025, 1.84, 0.1, a * 1.135, 1.8, -1.22 + i * 0.62);
-  // pintu belakang: dua daun, engsel, dan batang pengunci
-  k.kotak('gelap', 0.016, 1.8, 0.012, 0, 1.82, 3.415); for (const a of [-1, 1]) { k.kotak('krom', 0.022, 1.82, 0.03, a * 0.24, 1.82, 3.43); for (const y of [1.1, 1.82, 2.54]) k.kotak('krom', 0.09, 0.045, 0.03, a * 1.05, y, 3.425); }
-  k.bulat('gelap', 2.16, 0.12, 0.12, 0, 0.62, 3.36, 0.04).kotak('putih', 0.44, 0.15, 0.015, 0, 0.5, 3.43);
-  for (const a of [-1, 1]) {
-    k.bulat('ekor', 0.24, 0.12, 0.05, a * 0.86, 0.68, 3.42, 0.02).bulat('sein', 0.1, 0.12, 0.05, a * 0.66, 0.68, 3.42, 0.02).bulat('depan', 0.32, 0.17, 0.05, a * 0.8, 0.9, -3.455, 0.02).bulat('sein', 0.1, 0.12, 0.05, a * 1.02, 0.9, -3.43, 0.02);
-    k.bulat('kaca', 0.03, 0.52, 0.78, a * 1.035, 1.82, -2.25, 0.012).kotak('sarung', 0.012, 1.4, 0.014, a * 1.042, 1.28, -1.82).kotak('sarung', 0.012, 1.25, 0.014, a * 1.042, 1.2, -2.72).bulat('gelap', 0.03, 0.04, 0.16, a * 1.05, 1.4, -1.98, 0.012);
-    k.pipa('gelap', [[a * 1.0, 2.1, -2.75], [a * 1.24, 2.12, -2.86], [a * 1.24, 1.85, -2.88]], 0.014, 6, 5).bulat('gelap', 0.17, 0.36, 0.06, a * 1.25, 1.82, -2.89, 0.025);
-    k.bulat('gelap', 0.34, 0.08, 0.5, a * 0.9, 0.42, -1.78, 0.03).kotak('gelap', 0.4, 0.34, 0.02, a * 0.9, 0.5, 3.18);
-    for (const z of [-2.52, 1.62, 2.58]) { k.roda(0.46, 0.32, a * 0.92, z); k.tambah('gelap', new THREE.CylinderGeometry(0.55, 0.55, 0.42, 14, 1, true, PI * 1.5, PI).rotateZ(PI / 2).rotateX(PI / 2 * 0), a * 0.92, 0.48, z); }
-  }
-  k.tambah('krom', new THREE.CapsuleGeometry(0.21, 0.62, 4, 12).rotateX(PI / 2), 0.86, 0.6, 0.2);
-  const g = k.jadi({ ...cat(warna), ...bak }), t = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.56), pilih(bakTeks)); t.position.set(0, 1.62, 3.448); g.add(t, bayang(2.2, 6.8)); return g;
+  const { PI, pilih, sekali, Rakit, bidang, bayang, std } = alat;
+  const bakTeks = sekali('bakTrukV4', () => [
+    ['SABAR YA BOS', '#f4c644', '#162044', '#c93645'], ['PELAN ASAL SAMPAI', '#f4c644', '#162044', '#246b52'], ['JANGAN DISALIP', '#f6f1df', '#a62634', '#162044'],
+    ['UTAMAKAN SELAMAT', '#2e7d5b', '#fff6dc', '#f4c644'], ['REJEKI GAK KETUKER', '#e86838', '#fff8e6', '#162044'],
+  ].map(([teks, latar, tinta, aksen]) => new THREE.MeshBasicMaterial({
+    toneMapped: false, color: '#dadada', map: bidang(512, 200, (x, w, h) => {
+      x.fillStyle = latar; x.fillRect(0, 0, w, h);
+      // pemandangan sederhana di bawah tulisan: matahari dan gunung
+      x.fillStyle = aksen; x.beginPath(); x.arc(w / 2, h * 0.92, 46, PI, 0); x.fill();
+      x.globalAlpha = 0.85; for (const [a, b, t] of [[40, 220, 78], [w - 220, w - 40, 78], [140, 290, 52], [w - 290, w - 140, 52]]) { x.beginPath(); x.moveTo(a, h - 18); x.lineTo((a + b) / 2, h - 18 - t); x.lineTo(b, h - 18); x.closePath(); x.fill(); } x.globalAlpha = 1;
+      x.strokeStyle = tinta; x.lineWidth = 12; x.strokeRect(8, 8, w - 16, h - 16); x.strokeStyle = aksen; x.lineWidth = 5; x.strokeRect(21, 21, w - 42, h - 42);
+      x.fillStyle = tinta; x.font = '700 48px "League Spartan", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(teks, w / 2, h * 0.36, w - 80);
+    }),
+  })));
+
+  const k = new Rakit(); dasarTruk(k);
+
+  // bak kayu: papan berselang-seling dua warna, tiang tegak, dan lis atas-bawah
+  const { z: BZ, panjang: BP, bawah: B0 } = BAK, papan = 5, tp = 0.3;
+  k.kotak('lantai', 2.24, 0.12, BP, 0, B0 - 0.03, BZ);
+  for (let i = 0; i < papan; i++) k.kotak(i % 2 ? 'papanB' : 'papanA', 2.2 + (i % 2) * 0.012, tp - 0.018, BP - 0.02, 0, B0 + 0.03 + tp * (i + 0.5), BZ);
+  k.kotak('sarung', 2.17, tp * papan, BP - 0.06, 0, B0 + 0.03 + (tp * papan) / 2, BZ).kotak('lantai', 2.28, 0.07, BP + 0.04, 0, B0 + tp * papan + 0.05, BZ);
+  for (let i = 0; i < 7; i++) for (const a of [-1, 1]) k.kotak(i % 3 ? 'tiang' : 'papanC', 0.05, tp * papan + 0.06, 0.085, a * 1.128, B0 + (tp * papan) / 2 + 0.03, BZ - BP / 2 + 0.06 + (i * (BP - 0.12)) / 6);
+  // terpal: tiga lengkungan rangka terlihat di kainnya, tali di sisinya
+  const yB = B0 + tp * papan + 0.06, cincin = Array.from({ length: 10 }, (_, i) => { const t = i / 9, n = 0.2 + 0.055 * Math.abs(Math.cos(t * PI * 3)) - (i % 9 ? 0 : 0.05); return [BP / 2 - 0.02 - t * (BP - 0.04), 1.1, 0.03, n]; });
+  k.tambah('terpal', selubung(cincin, 10, { tumpul: 0.72, atas: true, bawah: true }).rotateX(-PI / 2), 0, yB, BZ);
+  for (let i = 0; i < 4; i++) for (const a of [-1, 1]) k.kotak('tali', 0.012, 0.34, 0.02, a * 1.142, yB - 0.13, BZ - 1.95 + i * 1.3, 0.35);
+
+  const w = new THREE.Color(warna), muda = w.clone().lerp(new THREE.Color('#f4ead0'), 0.72);
+  const g = k.jadi({ ...bahanTruk(alat, warna), papanA: std(muda, 0.78), papanB: std(w.clone().multiplyScalar(0.8), 0.72), papanC: std('#f0b828', 0.6), tiang: std('#3a4358', 0.6, 0.3), lantai: std('#6d4a30', 0.86), terpal: std('#345878', 0.88), tali: std('#e9dcbc', 0.9) });
+  const t = new THREE.Mesh(new THREE.PlaneGeometry(2.04, 0.8), pilih(bakTeks)); t.position.set(0, B0 + 0.03 + (tp * papan) / 2 + 0.05, BZ + BP / 2 + 0.012);
+  g.add(t, bayang(2.25, 6.85));
+  g.userData.pintu = pintuTruk(alat);
+  return g;
 }

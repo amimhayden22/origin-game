@@ -71,7 +71,7 @@
     </ol>
     <h2>Bantuan aksesibilitas</h2>
     <ol>
-      <li>Tekan tombol bergambar orang dalam lingkaran di pojok atas buat buka pengaturannya. Berlaku di semua game.</li>
+      <li>Tekan tombol Tampilan di pojok atas buat buka pengaturannya. Gambarnya orang dalam lingkaran. Berlaku di semua game, dan tema terang atau gelap juga ada di situ.</li>
       <li>Tempo santai bikin game 30% lebih pelan. Sekali tekan bikin tombol arah dan sirine ga perlu ditahan.</li>
       <li>Kurangi gerak dan kilat cocok buat yang gampang pusing atau sensitif sama lampu berkedip.</li>
       <li>Ada juga ukuran tulisan Besar dan Jumbo, sama kontras tinggi.</li>
@@ -83,7 +83,8 @@
       <li>Energi sirine habis? Ambil petir kuning di jalan, energinya jadi pulih lebih cepat.</li>
       <li>Berangkatnya cerah, tapi di tengah jalan bisa tiba-tiba hujan. Jalannya jadi basah, nanti kering lagi.</li>
       <li>Senggolan, klakson, dan sirine bikin protes warga naik. Kalau penuh, kamu dihentikan. Nyetir santun bikin warga reda lagi.</li>
-      <li>Sampai di Balai Warga (3.000 m), kamu dapat rapor. Makin banyak salip santun, makin tinggi nilainya.</li>
+      <li>Yang kesenggol pasti marah dan nyegat di depan mobilmu. Pejabatnya turun buat minta maaf, baru iring-iringan boleh jalan lagi. Kalau yang kesenggol motor, pengendaranya sampai gedor-gedor pintu K 1.</li>
+      <li>Sampai di Balai Warga (5.000 m), gerbangnya dibuka, iring-iringan masuk sendiri, lalu kamu dapat rapor. Makin banyak salip santun, makin tinggi nilainya.</li>
       <li>Keyboard: panah buat belok, S (tahan) buat sirine, K atau Spasi buat klakson, F buat layar penuh.</li>
       <li>Buka Pengaturan di menu game atau waktu jeda buat milih grafik: Rendah buat HP lama, Sedang buat HP, Tinggi buat laptop. Kalau perangkatnya keberatan, game turun sendiri ke pilihan yang lebih ringan.</li>
     </ol>
