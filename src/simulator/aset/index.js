@@ -22,6 +22,7 @@ export { default as papanJalan } from './lingkungan/papan-jalan.js';
 export { default as pelataran } from './lingkungan/pelataran.js';
 export { default as perabotJalan } from './lingkungan/perabot-jalan.js';
 export { default as pertigaan } from './lingkungan/pertigaan.js';
+export { default as simpangJalan } from './lingkungan/simpang.js';
 export { default as pohonAngsana } from './lingkungan/pohon-angsana.js';
 export { default as pohonPalem } from './lingkungan/pohon-palem.js';
 export { default as pohonTrembesi } from './lingkungan/pohon-trembesi.js';

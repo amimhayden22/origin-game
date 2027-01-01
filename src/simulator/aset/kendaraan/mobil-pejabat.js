@@ -15,7 +15,7 @@ export default function mobilPejabat(alat) {
   const { PI, Rakit, alis, bidang, bayang, std, B } = alat;
   const LUBANG = { z: 0.3, x: 0.31, p: 0.29, r: 0.07 };
   const tinggiAtap = (x, z) => 1.479 - 0.13 * (z - 0.42) ** 2 - 0.08 * x * x;
-  const uBuka = { value: 0 }, uPintu = { value: 0 };
+  const uBuka = { value: 0 }, uPintu = { value: 0 }, uLecet = { value: 0 }, uNoda = { value: new THREE.Vector4(0, 0, 0, 0) };
   // Pintu penumpang belakang kanan, engselnya di depan seperti mobil pada umumnya: sisi belakangnya yang mengayun keluar. Batasnya: z lurus di bawah kaca, miring mengikuti tiang di sisi kaca.
   const PINTU = { y0: 0.35, yb: 1.03, y1: 1.415, z0: 0.15, z1: 0.98, atas0: [0.165, 0.217], atas1: [0.93, -0.682] }; // atas = [z di yb, kemiringan]
   const F = (v) => v.toFixed(4);
@@ -173,21 +173,78 @@ export default function mobilPejabat(alat) {
     k.kotak('kulit', 0.12, 0.12, 0.42, 0, 0.72, 0.84);
   }
 
-  // cat hitam dan kaca atap berlapis bening; keduanya ikut berlubang saat atap dibuka
+  // cat hitam dan kaca atap berlapis bening; keduanya ikut berlubang saat atap dibuka, dan bisa lecet/ternoda bila menerobos lampu merah
   const KULIT = { kulit: std('#6b4632', 0.7), jokK: std('#8a5d42', 0.62), karpet: std('#1d1a20', 0.95), plafonK: std('#d8cab4', 0.9), bibir: std('#566076', 0.42, 0.55) }, ENGSEL = { x: 0.965, z: PINTU.z0 };
+  const GLSL_NODA = `
+    float nodaBercak(vec2 p, vec2 c, float r, float seed) {
+      vec2 d = p - c; float a = atan(d.y, d.x);
+      float tepi = r * (1.0 + 0.22 * sin(a * 5.0 + seed) + 0.14 * cos(a * 8.0 - seed * 1.7));
+      return 1.0 - smoothstep(tepi * 0.72, tepi, length(d));
+    }
+    float garisLecet(vec2 p, vec2 a, vec2 b, float w) {
+      vec2 pa = p - a, ba = b - a;
+      float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-5), 0.0, 1.0);
+      float dist = length(pa - ba * h) + 0.0025 * sin(h * 26.0 + a.x * 19.0);
+      return 1.0 - smoothstep(w * 0.45, w, dist);
+    }
+  `;
   // Lekuk di sisi bodi: garis tegas setinggi gagang, lalu cekung ke bawah. Dihitung di shader, jadi tidak menambah segitiga. Pantulan langit dan
   // tanahnya ikut dihitung di situ, supaya cat hitamnya tetap berbentuk di malam hari dan di preset Rendah.
   const catK1 = () => {
     const m = new THREE.MeshPhysicalMaterial({ color: '#090d1a', roughness: 0.15, metalness: 0.52, clearcoat: 1.0, clearcoatRoughness: 0.045, ior: 1.52, dithering: true });
     m.onBeforeCompile = (q) => {
-      q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vLekuk;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLekuk = vec2(position.y, abs(normal.x));');
-      q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vLekuk;')
+      q.uniforms.uLecet = uLecet; q.uniforms.uNoda = uNoda;
+      q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vLekuk;\nvarying vec3 vPosisiK1;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLekuk = vec2(position.y, abs(normal.x));\nvPosisiK1 = position;');
+      q.fragmentShader = q.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vLekuk;\nvarying vec3 vPosisiK1; uniform float uLecet; uniform vec4 uNoda;\n${GLSL_NODA}`)
         .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
           float sisiK = smoothstep(0.6, 0.9, vLekuk.y); { float y = vLekuk.x, w = max(fwidth(y), 0.002);
             float miring = mix(-0.16 * smoothstep(0.50, 0.77, y), 0.27 * (1.0 - smoothstep(0.77, 0.97, y)), smoothstep(0.77 - w, 0.77 + w, y)) + 0.36 * (1.0 - smoothstep(0.33, 0.50, y));
             normal = normalize(normal + (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz * miring * sisiK); nonPerturbedNormal = normal; }`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          float kLecet = 0.0, kNoda = 0.0; vec3 wNoda = vec3(0.0);
+          if (uLecet > 0.1 && vPosisiK1.y > 0.36) {
+            // goresan lecet di kap mesin & sisi bodi
+            if (vPosisiK1.z < -1.05 && vPosisiK1.y > 0.76) {
+              kLecet = max(kLecet, garisLecet(vPosisiK1.xz, vec2(-0.46, -2.08), vec2(0.18, -1.38), 0.015));
+              kLecet = max(kLecet, garisLecet(vPosisiK1.xz, vec2(-0.34, -2.14), vec2(0.28, -1.52), 0.012));
+              kLecet = max(kLecet, garisLecet(vPosisiK1.xz, vec2(0.25, -1.96), vec2(0.64, -1.36), 0.014));
+            }
+            if (abs(vPosisiK1.x) > 0.80 && vPosisiK1.y < 0.98) {
+              kLecet = max(kLecet, garisLecet(vPosisiK1.zy, vec2(-0.85, 0.74), vec2(0.55, 0.61), 0.016));
+              kLecet = max(kLecet, garisLecet(vPosisiK1.zy, vec2(-0.62, 0.67), vec2(0.75, 0.56), 0.012));
+            }
+            if (uLecet > 1.1) {
+              kLecet = max(kLecet, garisLecet(vPosisiK1.xz, vec2(-0.68, -1.85), vec2(0.58, -1.24), 0.017));
+              kLecet = max(kLecet, garisLecet(vPosisiK1.zy, vec2(-0.15, 0.82), vec2(1.25, 0.69), 0.016));
+            }
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.68, 0.72, 0.78), kLecet * 0.92);
+          }
+          if (uNoda.w > 0.1 && vPosisiK1.y > 0.36) {
+            if (uNoda.x > 0.1) { // noda telur
+              float p1 = nodaBercak(vPosisiK1.xz, vec2(0.28, -1.62), 0.24, 1.3) * step(-2.2, vPosisiK1.z) * step(vPosisiK1.z, -1.1) * step(0.8, vPosisiK1.y);
+              float k1 = nodaBercak(vPosisiK1.xz, vec2(0.27, -1.61), 0.085, 2.1) * step(0.8, vPosisiK1.y);
+              float p2 = nodaBercak(vPosisiK1.zy, vec2(0.32, 0.72), 0.19, 3.7) * step(0.82, abs(vPosisiK1.x)) * step(vPosisiK1.y, 0.96);
+              float b = max(p1, p2);
+              if (b > kNoda) { kNoda = b; wNoda = mix(vec3(0.95, 0.92, 0.80), vec3(0.96, 0.68, 0.12), k1); }
+            }
+            if (uNoda.y > 0.1) { // noda tomat
+              float t1 = nodaBercak(vPosisiK1.xz, vec2(-0.34, -1.50), 0.23, 4.5) * step(-2.2, vPosisiK1.z) * step(vPosisiK1.z, -1.0) * step(0.8, vPosisiK1.y);
+              float t2 = nodaBercak(vPosisiK1.zy, vec2(-0.45, 0.76), 0.18, 0.9) * step(0.82, abs(vPosisiK1.x)) * step(vPosisiK1.y, 0.96);
+              float b = max(t1, t2);
+              if (b > kNoda) { kNoda = b; wNoda = vec3(0.82, 0.14, 0.11); }
+            }
+            if (uNoda.z > 0.1 || uNoda.w > 1.1) { // noda lumpur / kotoran
+              float l1 = nodaBercak(vPosisiK1.xz, vec2(0.02, -1.86), 0.22, 6.2) * step(0.8, vPosisiK1.y);
+              float l2 = nodaBercak(vPosisiK1.zy, vec2(0.88, 0.62), 0.21, 2.8) * step(0.82, abs(vPosisiK1.x)) * step(vPosisiK1.y, 0.96);
+              float b = max(l1, l2);
+              if (b > kNoda) { kNoda = b; wNoda = vec3(0.38, 0.27, 0.16); }
+            }
+            diffuseColor.rgb = mix(diffuseColor.rgb, wNoda, kNoda * 0.95);
+          }`)
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+          roughnessFactor = mix(roughnessFactor, 0.82, min(1.0, kLecet + kNoda * 0.4));`)
         .replace('#include <opaque_fragment>', `if (sisiK > 0.0) { vec3 Vk = normalize(vViewPosition), Rk = inverseTransformDirection(reflect(-Vk, normal), viewMatrix); float Fk = 0.15 + 0.6 * pow(1.0 - saturate(dot(normal, Vk)), 4.0);
-            float atasK = smoothstep(-0.03, 0.06, Rk.y); outgoingLight += sisiK * Fk * (vec3(0.40, 0.47, 0.62) * atasK * (1.0 - 0.55 * smoothstep(0.1, 0.8, Rk.y)) + vec3(0.17, 0.15, 0.135) * (1.0 - atasK) * smoothstep(-1.0, -0.1, Rk.y)); }
+            float atasK = smoothstep(-0.03, 0.06, Rk.y); outgoingLight += sisiK * Fk * (1.0 - min(1.0, kLecet + kNoda)) * (vec3(0.40, 0.47, 0.62) * atasK * (1.0 - 0.55 * smoothstep(0.1, 0.8, Rk.y)) + vec3(0.17, 0.15, 0.135) * (1.0 - atasK) * smoothstep(-1.0, -0.1, Rk.y)); }
           #include <opaque_fragment>`);
     };
     m.customProgramCacheKey = () => 'k1-cat-v4'; return m;
@@ -197,8 +254,23 @@ export default function mobilPejabat(alat) {
     color: '#060a16', roughness: 0.05, metalness: 0.25,
     clearcoat: 1.0, clearcoatRoughness: 0.03, ior: 1.52, reflectivity: 0.98,
   }), 'k1-atap-kaca-v4');
+  const kacaMobil = std('#10182b', 0.06, 0.75);
+  kacaMobil.onBeforeCompile = (q) => {
+    q.uniforms.uNoda = uNoda;
+    q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vKacaP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvKacaP = position;');
+    q.fragmentShader = q.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vKacaP; uniform vec4 uNoda;\n${GLSL_NODA}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        if (uNoda.w > 0.1 && vKacaP.z < -0.1 && vKacaP.z > -1.15 && vKacaP.y > 0.98) {
+          float kn = 0.0; vec3 wn = vec3(0.0);
+          if (uNoda.x > 0.1) { float b = nodaBercak(vKacaP.xy, vec2(-0.28, 1.18), 0.17, 1.9); float k = nodaBercak(vKacaP.xy, vec2(-0.29, 1.19), 0.06, 2.5); if (b > kn) { kn = b; wn = mix(vec3(0.95, 0.92, 0.8), vec3(0.96, 0.68, 0.12), k); } }
+          if (uNoda.y > 0.1) { float b = nodaBercak(vKacaP.xy, vec2(0.32, 1.15), 0.16, 4.1); if (b > kn) { kn = b; wn = vec3(0.82, 0.14, 0.11); } }
+          if (uNoda.z > 0.1 || uNoda.w > 1.1) { float b = nodaBercak(vKacaP.xy, vec2(0.04, 1.24), 0.15, 5.4); if (b > kn) { kn = b; wn = vec3(0.38, 0.27, 0.16); } }
+          diffuseColor.rgb = mix(diffuseColor.rgb, wn, kn * 0.92);
+        }`);
+  };
+  kacaMobil.customProgramCacheKey = () => 'k1-kaca-noda-v4';
 
-  const g = k.jadi({ ...B, cat: catFisik, kacaAtap: kacaAtapFisik, kaca: std('#10182b', 0.06, 0.75), emas: std('#f2c85b', 0.24, 0.88), ...KULIT });
+  const g = k.jadi({ ...B, cat: catFisik, kacaAtap: kacaAtapFisik, kaca: kacaMobil, emas: std('#f2c85b', 0.24, 0.88), ...KULIT });
   // Pastikan material polos bawaan yang ikut di sekitar atap juga dipotong bila perlu
   for (const m of g.children) {
     if (m.isMesh && m.material === alat.BAHAN.polos) {
@@ -260,6 +332,11 @@ export default function mobilPejabat(alat) {
   };
   bukaAtap(0);
 
-  Object.assign(g.userData, { bendera, pintu, bukaPintu, bukaAtap, dada: { z: LUBANG.z, tinggi: 1.52 } });
+  const nodaMobil = (lecet = 0, jenis = []) => {
+    uLecet.value = lecet;
+    uNoda.value.set(jenis.includes('telur') ? 1 : 0, jenis.includes('tomat') ? 1 : 0, jenis.includes('lumpur') || jenis.includes('sandal') ? 1 : 0, jenis.length);
+  };
+
+  Object.assign(g.userData, { bendera, pintu, bukaPintu, bukaAtap, nodaMobil, dada: { z: LUBANG.z, tinggi: 1.52 } });
   return g;
 }

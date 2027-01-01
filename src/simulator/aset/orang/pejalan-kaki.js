@@ -14,19 +14,31 @@ export default function pejalanKaki(alat, { peran = 'acuh' } = {}) {
     ciri.aksesoris = (k, M) => k.add(M(G.headband, W.headphone, 0, 0.005, 0), ...[-1, 1].flatMap((a) => [M(G.bantalanCup, W.headphone, a * 0.114, 0.008, 0), M(G.earcup, aksen, a * 0.13, 0.008, 0)]));
     ciri.tambahan = (b, M) => b.add(M(G.ransel, tas, 0, 1.15, 0.135), M(G.sakuRansel, W.celana[0], 0, 1.07, 0.185));
   }
-  const { g, badan, kepala: kepalaG, kaki: [kakiL, kakiR], lutut: [lututL, lututR], tangan: [lenganL, lenganR] } = rangkaOrang(alat, { ...ciri, pusat: 0.88 });
+  const { g, badan, kepala: kepalaG, kaki: [kakiL, kakiR], lutut: [lututL, lututR], tangan: [lenganL, lenganR], siku } = rangkaOrang(alat, { ...ciri, pusat: 0.88, siku: !musik });
 
   let kilat = null;
-  const hp = (y, z, miring) => { // layarnya menghadap pemiliknya, kameranya di sisi seberang
-    const q = new THREE.Group(), M = (geo, mat, x, y1, z1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y1, z1); q.add(m); }; M(G.hp, W.hp, 0, 0, 0); M(G.kameraHp, W.headphone, -0.022, 0.04, -0.011); M(G.layarHp, W.layar, 0, 0, 0.011);
-    q.position.set(0, y, z); q.rotation.x = miring; badan.add(q);
+  const hp = (y, z, miring, datar = false) => { // layarnya menghadap pemiliknya, kameranya di sisi seberang
+    const q = new THREE.Group(), M = (geo, mat, x, y1, z1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y1, z1); q.add(m); }; M(G.hp, W.hp, 0, 0, 0); M(G.kameraHp, W.headphone, -0.018, 0.036, -0.007); M(G.layarHp, W.layar, 0, 0, 0.0065);
+    q.position.set(0, y, z); q.rotation.set(miring, 0, datar ? Math.PI / 2 : 0); badan.add(q);
   };
   if (peran === 'foto') {
-    lenganL.rotation.set(1.25, 0, 0.24); lenganR.rotation.set(1.25, 0, -0.24); hp(0.56, -0.46, 0);
-    kilat = pijar('#ffffff', 1.35, 0, true); kilat.position.set(0, 0.58, -0.5); badan.add(kilat);
+    // siku menekuk wajar di depan dada, bukan lengan lurus kaku
+    lenganL.rotation.set(0.58, 0, -0.1); lenganR.rotation.set(0.58, 0, 0.1);
+    siku[0].rotation.set(1.42, 0.12, 0.56); siku[1].rotation.set(1.42, -0.12, -0.56);
+    kepalaG.rotation.x = -0.08;
+    hp(0.47, -0.36, 0.16, true);
+    kilat = pijar('#ffffff', 1.15, 0, true); kilat.position.set(-0.04, 0.49, -0.4); badan.add(kilat);
   } else if (peran === 'acuh') {
-    if (Math.random() < 0.55) { lenganL.rotation.set(0.55, 0, 0.22); lenganR.rotation.set(0.55, 0, -0.22); kepalaG.rotation.x = -0.35; hp(0.24, -0.34, -0.65); }
-    else { lenganL.rotation.set(0.05, 0, -0.06); lenganR.rotation.set(0.05, 0, 0.06); }
+    if (Math.random() < 0.55) {
+      lenganL.rotation.set(0.24, 0, -0.08); lenganR.rotation.set(0.24, 0, 0.08);
+      siku[0].rotation.set(1.22, 0, 0.52); siku[1].rotation.set(1.22, 0, -0.52);
+      kepalaG.rotation.x = -0.3;
+      hp(0.29, -0.31, -0.68, false);
+    }
+    else {
+      lenganL.rotation.set(0.05, 0, -0.06); lenganR.rotation.set(0.05, 0, 0.06);
+      siku[0].rotation.set(0.18, 0, 0.05); siku[1].rotation.set(0.18, 0, -0.05);
+    }
     kakiL.rotation.set(0.08, 0, -0.05); kakiR.rotation.set(-0.04, 0, 0.05); // berdiri santai
   }
   g.scale.setScalar(acak(0.94, 1.06));

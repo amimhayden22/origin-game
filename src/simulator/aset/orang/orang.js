@@ -5,7 +5,7 @@
 // berjalan, berlari, dan melambai. Hitung segitiganya dulu (npm run cek:aset) sebelum menambah detail di sini, karena semua orang memakainya.
 import * as THREE from 'three';
 
-const PINGGUL = 0.78, LUTUT = 0.345, Y_KEPALA = 1.57; // tinggi pangkal paha dan tengah kepala dari tanah; jarak pangkal paha ke lutut
+const PINGGUL = 0.78, LUTUT = 0.345, SIKU = 0.246, Y_KEPALA = 1.57; // tinggi pangkal paha dan tengah kepala dari tanah; jarak pangkal paha ke lutut dan bahu ke siku
 
 // Cincin lonjong ditumpuk dari atas ke bawah, lalu dibungkus jadi satu kulit mulus.
 //   cincin = [y, lebar, depan, belakang, z]: setengah lebar (x), lalu jarak ke depan (-z) dan ke belakang (+z) dihitung dari z
@@ -80,6 +80,8 @@ export const bentukOrang = (alat) => alat.sekali('bentukOrangV4', () => {
   const lengkungBando = new THREE.CatmullRomCurve3([[-0.126, 0.01], [-0.115, 0.095], [0, 0.146], [0.115, 0.095], [0.126, 0.01]].map(([x, y]) => new THREE.Vector3(x, y, 0)));
 
   const KAKI = [[0.055, 0.045, 0.05, 0.05], [0.036, 0.068, 0.076, 0.078], [-0.03, 0.075, 0.083, 0.082], [-0.23, 0.066, 0.071, 0.067], [-LUTUT, 0.057, 0.064, 0.054, -0.004], [-0.46, 0.055, 0.054, 0.063, 0.002], [-0.6, 0.05, 0.051, 0.055, 0.004], [-0.69, 0.052, 0.056, 0.056, 0.002]];
+  const LENGAN = [[0.01, 0.022, 0.026, 0.026], [-0.004, 0.04, 0.045, 0.045], [-0.04, 0.052, 0.056, 0.055], [-0.12, 0.049, 0.052, 0.05], [-0.2, 0.042, 0.043, 0.045, 0.006], [-SIKU, 0.042, 0.041, 0.051, 0.01], [-0.3, 0.043, 0.046, 0.041, 0.002], [-0.39, 0.036, 0.038, 0.036, -0.016], [-0.462, 0.034, 0.036, 0.034, -0.027]];
+  const tanganSiku = satukan(alat, telapak, jempol).translate(0, SIKU, 0);
   return {
     // leher -> pundak landai -> dada -> pinggang
     torso: selubung([[0.272, 0.052, 0.05, 0.056, 0.008], [0.254, 0.106, 0.064, 0.076, 0.004], [0.238, 0.166, 0.078, 0.088], [0.205, 0.216, 0.094, 0.1], [0.11, 0.196, 0.109, 0.106], [-0.02, 0.168, 0.106, 0.098], [-0.15, 0.15, 0.099, 0.09], [-0.265, 0.157, 0.102, 0.097]], 12, { tumpul: 0.88 }),
@@ -121,14 +123,17 @@ export const bentukOrang = (alat) => alat.sekali('bentukOrangV4', () => {
     solSepatu: selubung([[-0.756, 0.049, 0.099, 0.112, -0.064], [-0.78, 0.047, 0.096, 0.109, -0.064]], 10, { atas: true, bawah: true }),
 
     // pundak -> lengan atas -> siku menonjol ke belakang -> lengan bawah agak maju -> pergelangan
-    lengan: selubung([[0.01, 0.022, 0.026, 0.026], [-0.004, 0.04, 0.045, 0.045], [-0.04, 0.052, 0.056, 0.055], [-0.12, 0.049, 0.052, 0.05], [-0.2, 0.042, 0.043, 0.045, 0.006], [-0.246, 0.042, 0.041, 0.051, 0.01], [-0.3, 0.043, 0.046, 0.041, 0.002], [-0.39, 0.036, 0.038, 0.036, -0.016], [-0.462, 0.034, 0.036, 0.034, -0.027]], 8, { atas: true, bawah: true }),
+    lengan: selubung(LENGAN, 8, { atas: true, bawah: true }),
+    lenganAtas: selubung([...LENGAN.slice(0, 6), [-SIKU - 0.024, 0.034, 0.034, 0.04, 0.008], [-SIKU - 0.038, 0.018, 0.018, 0.02, 0.004]], 8, { atas: true, bawah: true }),
+    lenganBawah: selubung([[-SIKU + 0.038, 0.018, 0.018, 0.02, 0.004], [-SIKU + 0.024, 0.035, 0.036, 0.042, 0.008], ...LENGAN.slice(5)], 8, { atas: true, bawah: true }).translate(0, SIKU, 0),
     // kaos: lengan pendek yang longgar di atas lengan
     lenganPendek: selubung([[0.013, 0.024, 0.028, 0.028], [-0.002, 0.044, 0.049, 0.049], [-0.04, 0.057, 0.061, 0.06], [-0.12, 0.057, 0.061, 0.059], [-0.178, 0.056, 0.06, 0.058], [-0.172, 0.04, 0.042, 0.043]], 8, { atas: true }),
     tangan: satukan(alat, telapak, jempol),
+    tanganSiku,
 
-    hp: new THREE.BoxGeometry(0.09, 0.165, 0.018),
-    kameraHp: new THREE.BoxGeometry(0.032, 0.046, 0.008),
-    layarHp: new THREE.PlaneGeometry(0.076, 0.14),
+    hp: new THREE.BoxGeometry(0.068, 0.138, 0.011),
+    kameraHp: new THREE.BoxGeometry(0.024, 0.034, 0.005),
+    layarHp: new THREE.PlaneGeometry(0.058, 0.12),
     headband: new THREE.TubeGeometry(lengkungBando, 10, 0.014, 5, false),
     earcup: new THREE.CylinderGeometry(0.044, 0.049, 0.032, 10).rotateZ(PI / 2),
     bantalanCup: new THREE.CylinderGeometry(0.044, 0.044, 0.016, 8, 1, true).rotateZ(PI / 2),
@@ -183,7 +188,7 @@ export function tambahWajah(induk, M, y, kulit, warna, G) {
 //   tambahanLengan(sisi) dan tambahanKaki(sisi) = [[bentuk, bahan], ...] yang ikut lengan dan betis
 //   sol     = bahan alas kaki, kalau warnanya bukan putih
 //   ramping = lebar badan, 1 = biasa. pusat = tinggi titik putar badan
-export function rangkaOrang(alat, { baju, celana, kulit, rambut, gaya = 'pendek', kain, lengan = 'panjang', wajah = true, solPutih = true, sepatu = alat.B.sepatu, tambahan, aksesoris, bentuk, tambahanLengan, tambahanKaki, sol, ramping = 1, pusat = 0 }) {
+export function rangkaOrang(alat, { baju, celana, kulit, rambut, gaya = 'pendek', kain, lengan = 'panjang', wajah = true, solPutih = true, sepatu = alat.B.sepatu, tambahan, aksesoris, bentuk, tambahanLengan, tambahanKaki, sol, ramping = 1, pusat = 0, siku = false }) {
   const G = { ...bentukOrang(alat), ...bentuk }, W = warnaOrang(alat);
   const g = new THREE.Group(), badan = new THREE.Group(), kepala = new THREE.Group(), M = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); return m; }, R = (m) => { m.scale.set(ramping, 1, ramping); return m; };
   badan.add(
@@ -207,20 +212,28 @@ export function rangkaOrang(alat, { baju, celana, kulit, rambut, gaya = 'pendek'
   const anggota = (q, bagian, naik = 0) => { for (const [geo, mat] of bagian) q.add(M(geo, mat, 0, naik)); return q; }, S = [-1, 1];
   const lutut = S.map((a) => { const q = new THREE.Group(); q.position.y = -LUTUT; return anggota(q, [[G.betis, celana], [G.sepatu, sepatu], [G.solSepatu, sol ?? (solPutih ? W.sol : sepatu)], ...(tambahanKaki?.(a) ?? [])], LUTUT); });
   const kaki = S.map((a, i) => { const q = new THREE.Group(); q.position.set(a * 0.095 * ramping, PINGGUL, 0); anggota(q, [[G.paha, celana]]).add(lutut[i]); return q; });
-  const tangan = S.map((a) => { const q = new THREE.Group(); q.position.set(a * 0.22 * ramping, 1.36, 0); return anggota(q, [...(lengan === 'pendek' ? [[G.lengan, kulit], [G.lenganPendek, baju]] : [[G.lengan, baju]]), [G.tangan, kulit], ...(tambahanLengan?.(a) ?? [])]); });
+  const sikuG = siku ? S.map((a) => { const q = new THREE.Group(); q.position.y = -SIKU; return anggota(q, [[G.lenganBawah, lengan === 'pendek' ? kulit : baju], [G.tanganSiku, kulit], ...(tambahanLengan?.(a) ?? []).map(([geo, mat]) => [geo.clone().translate(0, SIKU, 0), mat])]); }) : null;
+  const tangan = S.map((a, i) => {
+    const q = new THREE.Group(); q.position.set(a * 0.22 * ramping, 1.36, 0);
+    if (sikuG) { return anggota(q, lengan === 'pendek' ? [[G.lenganAtas, kulit], [G.lenganPendek, baju]] : [[G.lenganAtas, baju]]).add(sikuG[i]); }
+    return anggota(q, [...(lengan === 'pendek' ? [[G.lengan, kulit], [G.lenganPendek, baju]] : [[G.lengan, baju]]), [G.tangan, kulit], ...(tambahanLengan?.(a) ?? [])]);
+  });
   badan.add(...tangan); if (pusat) { badan.position.y = pusat; for (const c of badan.children) c.position.y -= pusat; }
-  g.add(badan, ...kaki); return { g, badan, kepala, kaki, lutut, tangan };
+  g.add(badan, ...kaki); return { g, badan, kepala, kaki, lutut, tangan, ...(sikuG && { siku: sikuG }) };
 }
 
 // Orang siap pakai: tiap bagian yang bergerak sendiri digabung jadi satu mesh. Pilihannya sama dengan rangkaOrang, ditambah kerumunan.
 export default function orang(alat, opsi) {
-  const { padatkan } = alat, { g, badan, kepala, kaki, lutut, tangan } = rangkaOrang(alat, opsi), hasil = { g, badan, kaki, lutut, tangan };
+  const { padatkan } = alat, { g, badan, kepala, kaki, lutut, tangan, siku } = rangkaOrang(alat, opsi), hasil = { g, badan, kaki, lutut, tangan, ...(siku && { siku }) };
   padatkan(badan, tangan); badan.remove(kepala); // kepala sudah menyatu dengan badan
   if (opsi.kerumunan) { // orang banyak yang berdiri: kedua kakinya cukup satu mesh, dipisah lagi begitu dia berjalan
     const diam = new THREE.Group(); diam.add(...kaki.map((k) => k.clone())); padatkan(diam); diam.remove(...diam.children.filter((c) => !c.isMesh)); diam.visible = false; g.add(diam);
     hasil.berdiri = (ya) => { if (diam.visible === ya) return; diam.visible = ya; kaki[0].visible = kaki[1].visible = !ya; };
   }
-  for (let i = 0; i < 2; i++) { padatkan(lutut[i]); padatkan(kaki[i], [lutut[i]]); padatkan(tangan[i]); }
+  for (let i = 0; i < 2; i++) {
+    padatkan(lutut[i]); padatkan(kaki[i], [lutut[i]]);
+    if (siku) { padatkan(siku[i]); padatkan(tangan[i], [siku[i]]); } else padatkan(tangan[i]);
+  }
   badan.pivot = new THREE.Vector3(0, 0.82, 0); // membungkuk dari pinggang, bukan dari telapak kaki
   return hasil;
 }

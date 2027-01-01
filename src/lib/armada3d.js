@@ -58,7 +58,7 @@ export function buatArmada(alat, { adegan, bahanSorot, bahanEkor, maks = 72 }) {
     if (!P) return; const daun = [], simpan = (w, g) => WADAH[w].geo.push(g) - 1;
     for (const b of bagian) if (b.w !== 'lampu') { const [dalam, luar] = belah(b.geo, P.bidang), bagi = dalam ? P.kulit.map((q) => belah(dalam, q)[0]).filter(Boolean) : []; if (!bagi.length) continue; const d = bagi.length > 1 ? mergeGeometries(bagi) : bagi[0]; daun.push(d); b.luar = luar; b.d = d; }
     const p = bagian.find((b) => b.w === 'polos'); if (!p?.luar || !daun.length) return;
-    p.luar = mergeGeometries([p.luar, P.isi]); p.d = mergeGeometries([p.d, lapisDalam(daun, p.geo, P.trim)]);
+    p.luar = mergeGeometries([p.luar, P.isi]); p.d = mergeGeometries([p.d, lapisDalam(daun, p.geo, P.trim, 0.042, P)]);
     for (const b of bagian) if (b.luar) { b.bolong = simpan(b.w, b.luar); b.daun = simpan(b.w, b.d); delete b.luar; delete b.d; }
   }
   function siapkan() {
@@ -71,7 +71,7 @@ export function buatArmada(alat, { adegan, bahanSorot, bahanEkor, maks = 72 }) {
     bayang = datar(bayang, 1); sorot = datar(bahanSorot, 1); ekor = datar(bahanEkor, 0);
   }
   function baru(kunci) {
-    const J = jenisnya.get(kunci), c = J.daftar[J.ke++ % J.daftar.length], m = new THREE.Group(), warna = c.warna ? new THREE.Color(alat.pilih(c.warna)) : c.cat; let orang = null;
+    const J = jenisnya.get(kunci), c = J.daftar[(Math.random() * J.daftar.length) | 0], m = new THREE.Group(), warna = c.warna ? new THREE.Color(alat.pilih(c.warna)) : c.cat; let orang = null;
     for (const q of c.sisa) m.add(q.clone()); if (c.adaOrang) m.add(orang = new THREE.Group());
     const isi = c.bagian.map((b) => { const w = WADAH[b.w]; if (w.mesh.instanceCount >= w.mesh.maxInstanceCount) w.mesh.setInstanceCount(Math.ceil(w.mesh.maxInstanceCount * 1.5)); const id = w.mesh.addInstance(w.id[b.no]); w.mesh.setVisibleAt(id, false); if (b.w.startsWith('cat')) w.mesh.setColorAt(id, warna); return { mesh: w.mesh, id, w, dekat: w.id[b.no], jauh: w.id[b.no + 1], bolong: w.id[b.bolong], daun: w.id[b.daun], orang: b.orang, tampak: false }; });
     Object.assign(m.userData, { pj: c.ujung, pintu: c.pintu }, orang && { pengendara: orang, ciri: c.ciri }); armada.push({ m, c, isi, orang, bentuk: 'dekat' }); adegan.add(m); return m;

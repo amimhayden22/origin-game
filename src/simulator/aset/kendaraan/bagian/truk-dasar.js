@@ -74,4 +74,4 @@ export const bahanTruk = ({ cat, std }, warna) => ({
 });
 
 // Pintu kabin sisi sopir: lantainya tinggi, jadi sopirnya turun lewat pijakan di bawah pintu
-export const pintuTruk = (alat) => pintuSopir(alat, { W: 2.08, z0: -3.14, z1: -1.96, y0: 1.0, y1: 2.2, miring: [[1.52, -3.1], [2.2, -2.82]], samping: [[0.96, 0.98], [1.0, 1.5], [0.91, 2.21]], kursi: [0.46, 1.42, -2.3], injak: 0.52 });
+export const pintuTruk = (alat) => pintuSopir(alat, { W: 2.08, z0: -3.14, z1: -1.96, y0: 1.0, y1: 2.2, dasar: 1.52, miring: [[1.52, -3.1], [2.2, -2.82]], samping: [[0.96, 0.98], [1.0, 1.5], [0.91, 2.21]], kursi: [0.46, 1.42, -2.3], injak: 0.52 });

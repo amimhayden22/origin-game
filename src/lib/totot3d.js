@@ -7,7 +7,7 @@ import { buatMaaf, WAKTU_MAAF } from './maaf3d.js';
 import { TUJUAN } from './totot.js';
 import { UKURAN, acak, buatAlat, pilih } from '../simulator/alat.js';
 import { MUTU, URUTAN } from '../simulator/mutu.js';
-import { air, asasin as buatAsasin, balaiWarga, bahanLangit as buatBahanLangit, burung as buatBurung, daunGugur, kerb as buatKerb, lampuJalan, LALU_LINTAS, mobilPatwal, mobilPejabat, motorPatwal, papanJalan, perabotJalan, pertigaan, pejabat as buatPejabat, pejabatAtap, pejalanKaki, pelataran, petir as buatPetir, pohonAngsana, pohonPalem, pohonTrembesi, anginPohon, poster, bahanPoster, rumput, sandal, semak, tandaMarah as buatTanda, telur, tomat, trotoar, warga as buatWarga, WARNA_BARANG, buatKota } from '../simulator/aset/index.js';
+import { air, asasin as buatAsasin, balaiWarga, bahanLangit as buatBahanLangit, burung as buatBurung, daunGugur, kerb as buatKerb, lampuJalan, LALU_LINTAS, mobilPatwal, mobilPejabat, motorPatwal, papanJalan, perabotJalan, pertigaan, pejabat as buatPejabat, pejabatAtap, pejalanKaki, pelataran, petir as buatPetir, pohonAngsana, pohonPalem, pohonTrembesi, anginPohon, poster, bahanPoster, rumput, sandal, semak, simpangJalan, tandaMarah as buatTanda, telur, tomat, trotoar, warga as buatWarga, WARNA_BARANG, buatKota } from '../simulator/aset/index.js';
 
 export { muatTekstur } from '../simulator/alat.js';
 
@@ -90,7 +90,7 @@ export function buatPanggung(canvas, { gambar: citra, mutu = 'sedang', saatTurun
   const catBening = new Set(), aturKilap = (m) => { m.clearcoat = P.catKilap ? m.userData.kilap : 0; };
   const catatKilap = (g) => g.traverse(({ material: m }) => { if (m?.isMeshPhysicalMaterial && m !== BAHAN.polos && m.clearcoat > 0 && !catBening.has(m)) { m.userData.kilap = m.clearcoat; catBening.add(m); aturKilap(m); } });
   const pasangStrobo = (m) => { for (const l of m.userData.strobo ?? []) strobo(m, l.x, l.y, l.z, l.w, l.warna, l.fase, l.ukuran); return m; };
-  const vip = mobilPejabat(alat), { bendera = [], pintu = new THREE.Group(), bukaAtap = () => {}, bukaPintu = (b) => { pintu.visible = b > 0; pintu.rotation.y = 1.05 * b; }, dada: DADA = { z: 0.3, tinggi: 1.52 } } = vip.userData;
+  const vip = mobilPejabat(alat), { bendera = [], pintu = new THREE.Group(), bukaAtap = () => {}, bukaPintu = (b) => { pintu.visible = b > 0; pintu.rotation.y = 1.05 * b; }, nodaMobil = () => {}, dada: DADA = { z: 0.3, tinggi: 1.52 } } = vip.userData;
   const kawal = pasangStrobo(mobilPatwal(alat)), patwal = [-1, 1].map((sisi) => pasangStrobo(motorPatwal(alat, { sisi })));
   adegan.add(vip, kawal, ...patwal); for (const m of [vip, kawal, ...patwal]) { beriBayang(m); catatKilap(m); }
 
@@ -164,6 +164,19 @@ export function buatPanggung(canvas, { gambar: citra, mutu = 'sedang', saatTurun
     demo.add(w.g); w.v = w.fl = 0; w.lengan = [new THREE.Vector3(), new THREE.Vector3()]; return w;
   });
   const bayangOrang = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.95, 0.95).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: pijarTex, color: '#05070f', transparent: true, opacity: 0.55, depthWrite: false }), warga.length + 1); bayangOrang.frustumCulled = false; demo.add(bayangOrang);
+  // jeruji penjara jika pejabat menabrak penyeberang saat menerobos lampu merah
+  const selPenjara = (() => {
+    const r = new alat.Rakit(), R = 0.85, T = 2.25;
+    r.kotak('lantai', R * 2.1, 0.06, R * 2.1, 0, 0.03, 0).kotak('jeruji', R * 2.1, 0.07, R * 2.1, 0, T, 0);
+    for (const s of [-1, 1]) for (let i = -3; i <= 3; i++) {
+      r.kotak('jeruji', 0.04, T, 0.04, i * 0.27, T / 2, s * R);
+      if (Math.abs(i) < 3) r.kotak('jeruji', 0.04, T, 0.04, s * R, T / 2, i * 0.27);
+    }
+    const q = r.jadi({ lantai: std('#555d6e', 0.9), jeruji: std('#2c3342', 0.35, 0.82) });
+    const papanSel = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.26), alat.tulisan('SEL TAHANAN', 256, 70, '#b92632', '#fff7f0', '700 34px "League Spartan", sans-serif', '#ffffff'));
+    papanSel.position.set(0, T - 0.14, R + 0.03); q.add(papanSel);
+    q.visible = false; beriBayang(q); demo.add(q); return q;
+  })();
   // ===== dada dada: pejabat berdiri di atap K 1, dan "asasin" bersenjata telur, tomat, sandal, atau pistol air =====
   const diAtap = pejabatAtap(alat); diAtap.g.position.z = DADA.z; diAtap.g.visible = false; vip.add(diAtap.g);
   const peluru = Object.fromEntries(Object.entries({ telur, tomat, sandal, air }).map(([n, buat]) => { const m = buat(alat); m.visible = false; adegan.add(m); return [n, m]; }));
@@ -307,6 +320,12 @@ export function buatPanggung(canvas, { gambar: citra, mutu = 'sedang', saatTurun
     }
     demo.position.set(cx, 0, senang ? gerbangZ - DEPAN_BALAI : PUSAT_Z); if (akhir) { layarAkhir = s.screen; akhirW += dt; }
     const t = akhirW, bicara = s.celoteh.some((c) => c.siapa === 'pejabat'), turun = akhir && gambarTurun(t - (senang ? 0.7 : 2.6), dt, senang, bicara), P = pejabat.g.position; const bicaraH = susul(halusD, 'bicara', bicara ? 1 : 0, 3, dt);
+    const penjara = akhir && s.alasanAkhir === 'penjara' && t > 5.0;
+    selPenjara.visible = penjara;
+    if (penjara) {
+      const turunSel = lembut((t - 5.0) / 0.85);
+      selPenjara.position.set(P.x, (1 - turunSel) * 4.5, P.z);
+    }
     // warga: berlari dari pinggir atau dari barisannya, lalu berdiri mengelilingi pejabatnya
     warga.forEach((w, i) => {
       const mulai = akhir && t > w.tunda * (senang ? 0.8 : 1) + (senang ? 0.5 : 0.15), sampai = mulai ? Math.hypot(w.tx - w.x, w.tz - w.z) : 0, maks = senang ? 2.6 : 5.2;
@@ -402,6 +421,24 @@ export function buatPanggung(canvas, { gambar: citra, mutu = 'sedang', saatTurun
 
   simpang.traverse((m) => { const ringan = m.material?.userData.ringan; if (ringan) permukaanB.push({ m, penuh: m.material, ringan }); });
 
+  // ===== 2 Persimpangan Lampu Merah di tengah rute (pertigaan kiri/kanan & perempatan) =====
+  const SIMPANG_TENGAH = {
+    'pertigaan-kanan': simpangJalan(alat, { jenis: 'pertigaan-kanan', kota: isiKota, pohon: POHON.trembesi, lampu: LAMPU, namaJalan: 'JL. MERDEKA', arahKanan: 'Stasiun', arahLurus: 'Balai Warga' }),
+    'pertigaan-kiri': simpangJalan(alat, { jenis: 'pertigaan-kiri', kota: isiKota, pohon: POHON.trembesi, lampu: LAMPU, namaJalan: 'JL. MERDEKA', arahKiri: 'Pasar Baru', arahLurus: 'Balai Warga' }),
+    perempatan: simpangJalan(alat, { jenis: 'perempatan', kota: isiKota, pohon: POHON.trembesi, lampu: LAMPU, namaJalan: 'JL. DIPONEGORO', arahKiri: 'Alun-Alun', arahKanan: 'Kantor Pos', arahLurus: 'Balai Warga' }),
+  };
+  for (const m of Object.values(SIMPANG_TENGAH)) { m.visible = false; adegan.add(m); }
+  for (const sM of Object.values(SIMPANG_TENGAH)) sM.traverse((m) => { const ringan = m.material?.userData.ringan; if (ringan) permukaanB.push({ m, penuh: m.material, ringan }); });
+  const wargaSimpang = [11, 24, 37, 52].map((nomor) => { const w = buatWarga(alat, { nomor }); w.g.visible = false; w.berdiri(true); adegan.add(w.g); return w; });
+  const penyeberangSimpang = [12, 27, 43, 58].map((nomor) => { const w = buatWarga(alat, { nomor }); w.g.visible = false; w.berdiri(true); adegan.add(w.g); return w; });
+  const lemparMobilMesh = Object.fromEntries(Object.entries({ telur, tomat, sandal }).map(([n, buat]) => { const m = buat(alat); m.visible = false; adegan.add(m); return [n, m]; }));
+  const lemparPool = [0, 1, 2].map(() => ({ telur: lemparMobilMesh.telur.clone(), tomat: lemparMobilMesh.tomat.clone(), sandal: lemparMobilMesh.sandal.clone() }));
+  for (const p of lemparPool) for (const m of Object.values(p)) { m.visible = false; adegan.add(m); }
+  const percikM = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.08, 0), std('#ffffff', 0.45), 24);
+  percikM.frustumCulled = false; percikM.visible = false; adegan.add(percikM);
+  const butirM = Array.from({ length: 24 }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3() }));
+  let percikMT = 0, lecetLalu = -1, nodaLalu = '';
+
   // garis angin saat sirine
   const angin = new THREE.InstancedMesh(new THREE.BoxGeometry(0.03, 0.03, 5), new THREE.MeshBasicMaterial({ color: '#cfe0ff', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }), 34); angin.frustumCulled = false;
   const titik = Array.from({ length: 34 }, () => ({ x: pilih([-1, 1]) * acak(3.5, 9), y: acak(0.6, 6), z: acak(-80, 10) })); adegan.add(angin);
@@ -428,20 +465,158 @@ export function buatPanggung(canvas, { gambar: citra, mutu = 'sedang', saatTurun
   }
   for (const [j, muatan] of [['angkot'], ['truk', 'sawit'], ['truk', 'koperasi'], ['truk', 'ekspedisi']]) { const m = rakit(j, muatan); m.visible = false; m.userData.kunci = j + (muatan ?? ''); garasi.push(m); } // bagian bergambarnya ikut disiapkan waktu memuat
 
-  // ===== kendaraan yang melintas di pertigaan: lewat terus, lalu menunggu di garis henti waktu iring-iringan mau menyeberang =====
-  const melintas = LINTASAN.map((l, n) => ({ ...l, isi: (n ? ['mobil', 'motor', 'mobil'] : ['angkot', 'mobil', 'motor']).map((j) => { const m = rakit(j); m.visible = false; return { m, pj: m.userData.pj, p: 0, v: 0 }; }) })); let lintasSiap = false, hijauL = false;
-  function gambarLintas(s, dt) { // p = jarak searah lajunya, 0 = sumbu jalan utama
-    const ada = simpang.visible && gerbangZ > -240, tutup = s.tiba > 0; if (!ada) { if (lintasSiap) for (const l of melintas) for (const q of l.isi) q.m.visible = false; lintasSiap = false; return; }
-    for (const l of melintas) {
-      const stop = l.henti * l.arah; if (!lintasSiap) l.isi.forEach((q, i) => { q.p = 70 - i * 62; q.v = 9; });
-      if (l.isi[0].p > 122) { const q = l.isi.shift(); q.p = Math.min(-122, l.isi.at(-1).p - 16); l.isi.push(q); } // urutannya selalu dari yang paling depan
-      l.isi.forEach((q, i) => {
-        const muka = q.p + q.pj, d = l.isi[i - 1]; let sela = d ? d.p - d.pj - 1.8 - muka : 1e3; if (tutup && muka < stop + 0.4) sela = Math.min(sela, stop - muka);
-        const mau = Math.min(10, Math.sqrt(Math.max(0, 5 * sela)), Math.max(0, sela * 1.6)); q.v = Math.max(0, q.v + Math.min(2.6 * dt, Math.max(-9 * dt, mau - q.v))); q.p += q.v * dt;
-        q.m.visible = Math.abs(q.p) < 120; q.m.position.set(q.p * l.arah, 0.02, gerbangZ + l.z); q.m.rotation.y = -l.arah * PI / 2;
+  function tampilLintas(slot, q, tampil, mx, mz, s, dt) {
+    const { m, goyang, marah: pMarah } = slot;
+    m.visible = tampil;
+    if (!tampil) return;
+    if (q.oleng) { goyang.v -= q.oleng * (q.jenis === 'motor' ? 1.5 : 0.95); q.oleng = 0; }
+    m.rotation.set(0, q.ry, ayunkan(goyang, 0, 9.5, 0.17, dt));
+    const sedangMarah = (q.marah || 0) > s.tick && s.screen === 'PLAYING';
+    const b = ayunkan(pMarah, sedangMarah ? 1 : 0, 13, sedangMarah ? 0.42 : 1, dt);
+    const tanda = m.userData.tanda;
+    tanda.visible = b > 0.02;
+    if (tanda.visible) tanda.scale.setScalar(Math.max(0.01, b) * (q.jenis === 'motor' ? 0.8 : 1.05) * (tenang ? 1 : 1 + Math.sin(wk * 8) * 0.09));
+    m.position.set(mx, 0.02, mz);
+  }
+
+  // ===== kendaraan yang melintas di pertigaan akhir: disinkronkan dengan s.lintasAkhir =====
+  const melintas = LINTASAN.map((l, n) => ({ ...l, isi: (n ? ['mobil', 'motor', 'mobil'] : ['angkot', 'mobil', 'motor']).map((j) => { const m = rakit(j); m.visible = false; return { m, goyang: pegas(), marah: pegas() }; }) })); let hijauL = false;
+  function gambarLintas(s, dt, halus) {
+    const ada = simpang.visible && gerbangZ > -240, sumber = s.lintasAkhir ?? [];
+    if (!ada || !sumber.length) { for (const l of melintas) for (const q of l.isi) q.m.visible = false; return; }
+    melintas.forEach((l, n) => {
+      const sL = sumber[n]; if (!sL) return;
+      l.isi.forEach((slot, i) => {
+        const q = sL.isi[i];
+        if (!q) { slot.m.visible = false; return; }
+        const mx = kX(halus(q.xl, q.x)), mz = gerbangZ + q.zm;
+        tampilLintas(slot, q, Math.abs(q.xm) < 120, mx, mz, s, dt);
       });
+    });
+  }
+
+  // ===== kendaraan melintang & belok serta pejalan kaki di persimpangan lampu merah =====
+  const kendaraanSimpang = Array.from({ length: 4 }, (_, i) => {
+    const m = rakit(['mobil', 'angkot', 'motor', 'mobil'][i]);
+    m.visible = false;
+    return { m, goyang: pegas(), marah: pegas() };
+  });
+  function gambarSimpangTengah(s, dt, gulirKini, halus) {
+    for (const m of Object.values(SIMPANG_TENGAH)) m.visible = false;
+    for (const w of wargaSimpang) w.g.visible = false;
+    for (const w of penyeberangSimpang) w.g.visible = false;
+    const aktifZ = [];
+    let simpangDekat = null, szDekat = 0;
+    for (const cp of s.lampuList ?? []) {
+      const sz = -(cp.gulir - gulirKini) / 10;
+      const m = SIMPANG_TENGAH[cp.jenis];
+      if (!m || sz < -240 || sz > 75) continue;
+      m.visible = true; m.position.z = sz; m.userData.lampu(cp.warna);
+      aktifZ.push(sz);
+      if (!simpangDekat || Math.abs(sz) < Math.abs(szDekat)) { simpangDekat = cp; szDekat = sz; }
     }
-    lintasSiap = true;
+    if (!simpangDekat || szDekat < -160 || szDekat > 60) {
+      for (const q of kendaraanSimpang) q.m.visible = false;
+      return aktifZ;
+    }
+    const mSimpang = SIMPANG_TENGAH[simpangDekat.jenis], { titikWarga } = mSimpang.userData;
+    const merah = simpangDekat.warna === 'merah';
+
+    // kendaraan melintang & belok (disinkronkan dengan cp.lintasSimpang agar bisa ditabrak/disenggol)
+    const daftarLintas = simpangDekat.lintasSimpang ?? [];
+    kendaraanSimpang.forEach((slot, i) => {
+      const q = daftarLintas[i];
+      if (!q) { slot.m.visible = false; return; }
+      const mx = kX(halus(q.xl, q.x)), mz = szDekat + q.zm;
+      const tampil = simpangDekat.jenis === 'perempatan'
+        ? Math.abs(q.xm) < 74
+        : Math.abs(q.xm) < 88 && mz > szDekat - 54;
+      tampilLintas(slot, q, tampil, mx, mz, s, dt);
+    });
+
+    // pejalan kaki penyeberang zebra cross (bisa tersenggol jika pejabat menerobos)
+    const daftarPenyeberang = simpangDekat.penyeberang ?? [];
+    penyeberangSimpang.forEach((w, i) => {
+      const p = daftarPenyeberang[i];
+      if (!p) { w.g.visible = false; return; }
+      w.g.visible = true;
+      const px = kX(halus(p.xl, p.x)), pz = szDekat + p.dz / 10;
+      const jalan = !p.kesenggol && !p.selesai && Math.abs(p.x - p.xl) > 0.02;
+      w.g.position.set(px, 0.03, pz);
+      if (p.kesenggol) {
+        w.berdiri(false);
+        const sempoyong = Math.min(0.88, p.jatuhT * 0.095);
+        w.g.rotation.z = -p.arahKena * sempoyong;
+        hadap(w.g, p.arahKena > 0 ? PI / 2 : -PI / 2, 10, dt);
+        w.langkah = (w.langkah ?? 0) + 11 * dt;
+        melangkah(w.kaki[0], w.lutut[0], w.langkah, 0.35);
+        melangkah(w.kaki[1], w.lutut[1], w.langkah + PI, 0.35);
+        const ayun = Math.sin(wk * 14 + i);
+        lentur(w.tangan[0].rotation, 1.8 + ayun * 0.5, 0, -0.35, 14, dt);
+        lentur(w.tangan[1].rotation, 2.1 - ayun * 0.5, 0, 0.35, 14, dt);
+        w.badan.position.y = 0; w.badan.rotation.set(0.12, 0, 0);
+      } else if (jalan) {
+        w.berdiri(false);
+        w.g.rotation.z = 0;
+        hadap(w.g, p.arah > 0 ? -PI / 2 : PI / 2, 8, dt);
+        w.langkah = (w.langkah ?? i * 1.3) + 6.2 * dt;
+        const besar = 0.48, ayunK = Math.sin(w.langkah) * besar;
+        melangkah(w.kaki[0], w.lutut[0], w.langkah, besar);
+        melangkah(w.kaki[1], w.lutut[1], w.langkah + PI, besar);
+        w.tangan[0].rotation.set(-ayunK * 0.65, 0, -0.06);
+        w.tangan[1].rotation.set(ayunK * 0.65, 0, 0.06);
+        w.badan.position.y = Math.abs(Math.sin(w.langkah)) * 0.028;
+        w.badan.rotation.set(0.05, ayunK * 0.08, 0);
+      } else {
+        w.berdiri(true);
+        w.g.rotation.z = 0;
+        const lirik = tenang ? 0 : Math.sin(wk * 0.7 + i * 2.1) * 0.14;
+        hadap(w.g, (p.x < 120 ? -PI / 2 : PI / 2) + lirik, 4, dt);
+        const santai = tenang ? 0 : Math.sin(wk * 1.4 + i * 1.7);
+        lentur(w.tangan[0].rotation, 0.08 + santai * 0.04, 0, -0.08, 6, dt);
+        lentur(w.tangan[1].rotation, i % 2 ? 0.34 + santai * 0.05 : 0.1 - santai * 0.04, 0, i % 2 ? 0.12 : 0.08, 6, dt);
+        w.badan.position.y = Math.sin(wk * 1.8 + i) * 0.004;
+        w.badan.rotation.set(0.02, santai * 0.04, Math.sin(wk * 1.1 + i * 2.3) * 0.018);
+      }
+    });
+
+    // warga di sudut simpang: berdiri santai alami, atau marah melambai & melempar jika diterobos
+    wargaSimpang.forEach((w, i) => {
+      const [wx, wz, sisi] = titikWarga[i];
+      w.g.visible = true;
+      const marah = simpangDekat.terobos;
+      const loncat = marah && !tenang ? Math.abs(Math.sin(wk * 9 + i)) * 0.07 : 0;
+      w.g.position.set(wx, 0.16 + loncat, szDekat + wz);
+      const lirik = !marah && !tenang ? Math.sin(wk * 0.65 + i * 1.9) * 0.18 : 0;
+      const targetRy = (marah ? Math.atan2(-(pos.v - wx), -(0 - (szDekat + wz))) : -sisi * (PI / 2 + 0.45)) + lirik;
+      hadap(w.g, targetRy, 7, dt);
+      if (marah) {
+        const ayun = Math.sin(wk * 12 + i * 1.4);
+        lentur(w.tangan[0].rotation, 0.35, 0, -0.35, 10, dt);
+        lentur(w.tangan[1].rotation, 2.3 + ayun * 0.45, 0, 0.12, 12, dt);
+        w.badan.rotation.set(0.08, 0, 0);
+      } else {
+        const santai = tenang ? 0 : Math.sin(wk * 1.3 + i * 1.5);
+        lentur(w.tangan[0].rotation, 0.08 + santai * 0.04, 0, -0.09, 6, dt);
+        lentur(w.tangan[1].rotation, i % 2 ? 0.36 + santai * 0.05 : 0.12 - santai * 0.04, 0, i % 2 ? 0.14 : 0.08, 6, dt);
+        w.badan.rotation.set(0.02, santai * 0.05, Math.sin(wk * 1.0 + i * 2.1) * 0.02);
+      }
+    });
+
+    return aktifZ;
+  }
+  function gambarLemparan(s) {
+    for (const p of lemparPool) for (const m of Object.values(p)) m.visible = false;
+    for (let i = 0; i < (s.lemparMobil?.length ?? 0) && i < lemparPool.length; i++) {
+      const q = s.lemparMobil[i];
+      if (q.t < 0 || q.t > q.dur) continue;
+      const mesh = lemparPool[i][q.jenis]; if (!mesh) continue;
+      const t = q.t / q.dur, x0 = kX(q.x0), z0 = kZ(q.y0);
+      const x1 = pos.v + q.sisi * 0.32, y1 = 1.02, z1 = -1.3 + i * 0.25;
+      mesh.visible = true;
+      mesh.position.set(x0 + (x1 - x0) * t, 1.55 + (y1 - 1.55) * t + 4 * t * (1 - t) * 1.35, z0 + (z1 - z0) * t);
+      mesh.rotation.set(wk * 12 + i, wk * 7, i);
+    }
   }
 
   // ===== yang kesenggol turun, pejabatnya minta maaf (maaf3d.js) =====
@@ -563,30 +738,34 @@ export function buatPanggung(canvas, { gambar: citra, mutu = 'sedang', saatTurun
     for (const p of potongan) { p.position.z += geser; if (p.position.z > POTONG / 2 + 25) p.position.z -= POTONG * JUMLAH; const z = p.position.z, i = p.userData.nomor; rumpunB[i].visible = z > (P.semak ? -80 : -35); gugurB[i].visible = P.semak && z > -65; p.userData.perabot.visible = P.semak || z > -110; }
     for (const l of pendarL) l.scale.setScalar(3.6 * Math.min(1, Math.max(0.25, (2 - l.parent.position.z - l.position.z) / 24))); // pendar lampu mengecil saat hampir terlewati, supaya tidak menyilaukan
     // Balai Warga di ujung jalan: kota di belakang gerbangnya disembunyikan, daun gerbangnya mengikuti s.buka
-    const adaBalai = s.gerbang !== null && s.gerbang !== undefined; gerbangZ = adaBalai ? -(s.gerbang - gulirKini) / 10 : null; balai.visible = adaBalai && gerbangZ > -300; for (const p of potongan) p.visible = !balai.visible || p.position.z > gerbangZ + SIMPANG; simpang.visible = balai.visible;
-    if (balai.visible) { balai.position.z = simpang.position.z = gerbangZ; if (hijauL !== (s.tiba === 2)) simpang.userData.lampu(hijauL = s.tiba === 2); balai.userData.bukaGerbang(lembut(halus(s.bukaL ?? 0, s.buka))); }
+    const adaBalai = s.gerbang !== null && s.gerbang !== undefined; gerbangZ = adaBalai ? -(s.gerbang - gulirKini) / 10 : null; balai.visible = adaBalai && gerbangZ > -300;
+    const simpangZ = gambarSimpangTengah(s, jeda ? 0 : dtDetik, gulirKini, halus);
+    for (const p of potongan) p.visible = (!balai.visible || p.position.z > gerbangZ + SIMPANG) && !simpangZ.some((sz) => Math.abs(p.position.z - sz) < 28);
+    simpang.visible = balai.visible;
+    if (balai.visible) { balai.position.z = simpang.position.z = gerbangZ; if (hijauL !== !!s.akhirHijau) simpang.userData.lampu(hijauL = !!s.akhirHijau); balai.userData.bukaGerbang(lembut(halus(s.bukaL ?? 0, s.buka))); }
     if (tibaL && !s.tiba && s.screen !== 'SAMPAI' || (akhirL && s.screen !== akhirL)) potongLayar = true; tibaL = s.tiba; akhirL = s.screen === 'GAMEOVER' || s.screen === 'SAMPAI' ? s.screen : '';
 
     // iring-iringan, belakangan menyusul posisi mobil utama
     const x = kX(halus(s.xl, s.x)), ikut = (a, b, k) => a + (b - a) * (1 - Math.pow(1 - k, d));
     if (potongLayar) { pos.v = xk = x; awal = true; vip.rotation.set(0, 0, 0); mundurP = halusD.mundur = 0; canvas.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 600, easing: 'ease-out' }); potongLayar = false; } // main ulang atau ke menu: layarnya memudar masuk, tidak meloncat
     const lv = pos.v; pos.v = ikut(pos.v, x, 0.35); pos.k = kX(halus(s.badan.kawal.xl, s.badan.kawal.x)); s.badan.patwal.forEach((b, i) => (pos.p[i] = kX(halus(b.xl, b.x)))); // posisi pengawal dari totot.js, supaya sama dengan yang dihitung
-    const vx = d ? (pos.v - lv) / d : 0;
-    const ayun = Math.sin(wk * 9) * 0.008;
+    const vx = d ? (pos.v - lv) / d : 0, gerakK = Math.min(1, s.kec / 1.2);
+    const ayun = Math.sin(wk * 9) * (0.002 + 0.006 * gerakK);
     vip.position.set(pos.v, ayun, 0); vip.rotation.set(0, ikut(vip.rotation.y, -vx * 1.1, 0.2), ikut(vip.rotation.z - goyangV, vx * 0.28, 0.2)); vip.rotation.z += goyangV = maaf.goyang; // K 1 bergoyang waktu digedor
     kawal.position.set(pos.k, -ayun, 6.3); kawal.rotation.y = ikut(kawal.rotation.y, -(x - pos.k) * 0.05, 0.2);
 
     patwal.forEach((m, i) => {
       const usai = s.screen === 'GAMEOVER' || s.screen === 'SAMPAI', t = usai ? pos.p[i] : x + (i ? 1.7 : -1.7); if (!i) mundurP = susul(halusD, 'mundur', usai && !s.tiba ? 5 : 0, 1.1, jeda ? 0 : dtDetik);
       // di gerbang: maju sedikit sambil membuka ke samping, lalu berhenti di sana sementara K 1 lewat di tengahnya
-      const jaga = s.tiba === 2 ? lembut((Math.abs(pos.p[i]) - 1.7) / 3.3) : 0, diam = Math.min(1, s.kec / 1.2), zP = (i ? -7.4 : -6) - mundurP * (s.tiba ? 0 : 1) - jaga * JAGA_P + (s.tiba === 2 ? Math.max(0, gerbangZ + HENTI_K1) : 0) + Math.sin(wk * 1.3 + i * 2) * 0.25 * diam, lx = m.position.x, lz = m.position.z; m.position.set(pos.p[i], 0, zP);
-      const majuP = s.tiba === 2 ? Math.max(0.004, lz - zP + geser) : 1, belokP = s.tiba === 2 ? -Math.atan2(pos.p[i] - lx, majuP) * 0.85 * (1 - jaga) : -(t - pos.p[i]) * 0.08;
-      m.rotation.set(0, ikut(m.rotation.y, belokP, s.tiba ? 0.07 : 1), ikut(m.rotation.z, s.tiba === 2 ? 0 : -(t - pos.p[i]) * 0.2 + Math.sin(wk * 2 + i) * 0.02 * diam, s.tiba ? 0.08 : 1));
+      const jaga = s.tiba === 2 ? lembut((Math.abs(pos.p[i]) - 1.7) / 3.3) : 0, diam = gerakK, zP = (i ? -7.4 : -6) - mundurP * (s.tiba ? 0 : 1) - jaga * JAGA_P + (s.tiba === 2 ? Math.max(0, gerbangZ + HENTI_K1) : 0) + Math.sin(wk * 1.3 + i * 2) * 0.25 * diam, lx = m.position.x, lz = m.position.z; m.position.set(pos.p[i], 0, zP);
+      const majuP = s.tiba === 2 ? Math.max(0.004, lz - zP + geser) : 1, belokP = s.tiba === 2 ? -Math.atan2(pos.p[i] - lx, majuP) * 0.85 * (1 - jaga) : -(t - pos.p[i]) * 0.08 + (1 - diam) * Math.sin(wk * 0.9 + i * 2.1) * 0.05;
+      const rebahDiam = (1 - diam) * ((i ? 0.048 : -0.048) + Math.sin(wk * 1.4 + i * 1.8) * 0.008);
+      m.rotation.set(0, ikut(m.rotation.y, belokP, s.tiba ? 0.07 : 0.14), ikut(m.rotation.z, s.tiba === 2 ? 0 : -(t - pos.p[i]) * 0.2 + Math.sin(wk * 2 + i) * 0.02 * diam + rebahDiam, s.tiba ? 0.08 : 0.16));
 
-      // Animasi tangan patwal sesekali melambai menyuruh NPC minggir
+      // Animasi tangan patwal sesekali melambai menyuruh NPC minggir (saat melaju)
       if (m.userData.bahu) {
         const siklus = (wk + i * 5) % 10; // satu lambaian tiap 5 detik, bergantian kiri dan kanan
-        const mauLambai = !tenang && siklus > 3 && siklus < 4.2;
+        const mauLambai = !tenang && diam > 0.35 && siklus > 3 && siklus < 4.2;
         susul(lambaiNilai, i, mauLambai ? 1 : 0, 5, jeda ? 0 : dtDetik);
         const tlL = lambaiNilai[i], sgn = m.userData.sisi;
         const ayunTangan = Math.sin(wk * 9.2 + i * 1.9);
@@ -602,7 +781,8 @@ export function buatPanggung(canvas, { gambar: citra, mutu = 'sedang', saatTurun
         );
       }
     });
-    bendera.forEach((b, i) => { b.rotation.y = Math.sin(wk * 14 + i) * 0.22; b.rotation.x = Math.sin(wk * 11 + i) * 0.08; });
+    const kibar = 0.15 + 0.85 * Math.min(1, s.kec / 1.8);
+    bendera.forEach((b, i) => { b.rotation.y = Math.sin(wk * (4 + 10 * kibar) + i) * 0.22 * kibar; b.rotation.x = Math.sin(wk * (3 + 8 * kibar) + i) * 0.08 * kibar; });
 
     // Animasi NPC orang di trotoar
     if (!jeda) {
@@ -646,6 +826,26 @@ export function buatPanggung(canvas, { gambar: citra, mutu = 'sedang', saatTurun
     gambarDemo(s, jeda ? 0 : dt);
     gambarDada(s, jeda ? 0 : dtDetik, halus, vx);
 
+    // noda & lecet di mobil pejabat akibat menerobos lampu merah
+    const nodaKey = (s.nodaMobil ?? []).join(',');
+    const baruKena = (s.lemparMobil ?? []).some((q) => q.sudah && !q._percik && (q._percik = true));
+    if (s.lecet !== lecetLalu || nodaKey !== nodaLalu || baruKena) {
+      if (s.lecet > lecetLalu || nodaKey.length > nodaLalu.length || baruKena) {
+        percikMT = 1;
+        const akhir = s.nodaMobil?.at(-1);
+        percikM.material.color.set(akhir === 'telur' ? '#ffe28a' : akhir === 'tomat' ? '#e0302f' : '#8d6e4c');
+        for (const b of butirM) { b.p.set(pos.v + acak(-0.4, 0.4), 1.05 + acak(0, 0.2), -1.35 + acak(-0.3, 0.3)); b.v.set(acak(-2.4, 2.4), acak(1.2, 3.6), acak(-1.8, 2.4)); }
+      }
+      lecetLalu = s.lecet ?? 0; nodaLalu = nodaKey;
+      nodaMobil(lecetLalu, s.nodaMobil ?? []);
+    }
+    if (percikMT > 0) {
+      percikMT = Math.max(0, percikMT - dtDetik * 1.4);
+      butirM.forEach((b, i) => { b.v.y -= 9 * dtDetik; b.p.addScaledVector(b.v, dtDetik); objB.position.copy(b.p); objB.rotation.set(0, 0, 0); objB.scale.setScalar(Math.min(1, percikMT * 2.2) * 0.75); objB.updateMatrix(); percikM.setMatrixAt(i, objB.matrix); });
+      objB.scale.setScalar(1); percikM.instanceMatrix.needsUpdate = true;
+    }
+    percikM.visible = percikMT > 0;
+
     // lalu lintas
     if (s.lalu !== laluL) { laluL = s.lalu; for (const k of [...model.keys()]) if (!laluL.includes(k)) parkirkan(k); }
     for (const k of s.lalu) {
@@ -656,7 +856,7 @@ export function buatPanggung(canvas, { gambar: citra, mutu = 'sedang', saatTurun
       const marah = (k.marah || 0) > s.tick && s.screen === 'PLAYING', b = ayunkan(u.marah, marah ? 1 : 0, 13, marah ? 0.42 : 1, dtK); u.tanda.visible = b > 0.02; if (u.tanda.visible) { u.tanda.scale.setScalar(Math.max(0.01, b) * (maaf.lakon?.k === k ? 0.5 : k.jenis === 'motor' ? 0.8 : 1.05) * (tenang ? 1 : 1 + Math.sin(wk * 8) * 0.09)); }
       m.position.set(nx, k.cegat && !tenang ? Math.sin(wk * 7.5) ** 2 * 0.03 * Math.max(0, b) : 0, z);
     }
-    maaf.gambar(s, jeda ? 0 : dtDetik, wk, tenang, geser); gambarLintas(s, jeda ? 0 : dtDetik);
+    maaf.gambar(s, jeda ? 0 : dtDetik, wk, tenang, geser); gambarLintas(s, jeda ? 0 : dtDetik, halus); gambarLemparan(s);
 
     // petir energi
     petir.forEach((p, i) => { const e = s.isi[i]; p.g.visible = !!e; if (e) { p.g.position.set(kX(e.x), 0, kZ(halus(e.yl, e.y))); p.b.rotation.y = wk * 2.6; p.b.position.y = 1.35 + Math.sin(wk * 4) * 0.12; p.c.scale.setScalar(1 + Math.sin(wk * 5) * 0.08); } });
@@ -673,7 +873,7 @@ export function buatPanggung(canvas, { gambar: citra, mutu = 'sedang', saatTurun
     else { tuju.set(xk * 0.82, tegak ? 8.2 : 5.8, tegak ? 17.5 : 14.4); tl.set(xk * 0.9, tegak ? -1.6 : 0.5, -7); }
     if (naikA > 0.02 && !tenang) { tuju.y -= naikA * (tegak ? 1.1 : 0.7); tuju.z -= naikA * (tegak ? 2.4 : 1.8); }
     dekatC = ikut(dekatC, !tenang && s.lalu.some((k) => k.cegat?.fase === 'cegat') ? 1 : 0, 0.035); dekatB = ikut(dekatB, s.tiba ? 1 : 0, 0.02); // mendekat waktu dicegat, dan sedikit menengadah ke gedung waktu sampai
-    if (main) { tuju.y -= dekatC * (tegak ? 1.6 : 1.2); tuju.z -= dekatC * (tegak ? 3 : 2.6); tl.y += dekatC * 0.6 + dekatB * (tegak ? 1.6 : 1.1); }
+    if (main) { const lampuT = s.lampuMerah?.fase === 'tunggu' ? 1 : 0; tuju.y -= dekatC * (tegak ? 1.6 : 1.2); tuju.z -= dekatC * (tegak ? 3 : 2.6); tl.y += dekatC * 0.6 + dekatB * (tegak ? 1.6 : 1.1) + lampuT * 1.15; }
     const lakon = main && !tenang ? maaf.lakon : null, pintuS = lakon && maaf.sopir;
     if (lakon) { // waktu ada yang turun, kamera pindah ke samping kanan K 1, tempat semuanya terjadi
       const motorK = lakon.gedor, temu = maaf.salam, pintuK = lakon.diPintu, kananK = Math.min(5.4, 7.4 - pos.v), sisaK = 5.4 - kananK; // pintuK = pejabatnya sedang turun, naik, atau berdiri di dekat pintu
@@ -757,7 +957,8 @@ export function buatPanggung(canvas, { gambar: citra, mutu = 'sedang', saatTurun
     // letak sambungan potongan jalan yang terdekat dengan `gulir`, supaya gerbang Balai Warga pas di ujung potongannya
     // Pertigaannya mengisi SIMPANG meter terakhir. Sambungan ke-4 dari tiap 10 dilewati, karena zebra cross jalan utama jatuh persis di depan zebra cross pertigaan.
     sambungan: (gulir) => { const p = POTONG * 10, awalan = 450; let n = Math.round((gulir + awalan) / p); if (n % 10 === 4) n++; return p * n - awalan + SIMPANG * 10; },
-    henti: HENTI_K1 * 10, tepi: 170, maaf: WAKTU_MAAF,
+    simpang: (gulir) => { const p = POTONG * 10, awalan = 150; return p * Math.round((gulir + awalan) / p) - awalan; },
+    henti: HENTI_K1 * 10, lajur: LINTASAN, tepi: 170, maaf: WAKTU_MAAF,
     hancur() {
       canvas.removeEventListener('webglcontextrestored', pulihkan);
       armada.hancur(); lensa?.hancur(); cermin?.hancur(); jalanB.un.uData.value.dispose();
