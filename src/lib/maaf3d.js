@@ -31,8 +31,8 @@ export function buatMaaf(alat, { adegan, pejabat, bukaPintu, bukaSopir, rakit, m
   const antara = (a, b, t) => a + (b - a) * t, V = (x, z) => new THREE.Vector3(x, 0, z), kurva = (...titik) => new THREE.CatmullRomCurve3(titik.map(([x, z]) => V(x, z)), false, 'centripetal');
   const g = new THREE.Group(); g.visible = false; adegan.add(g); // titik nolnya di tengah K 1
   const aktor = (P) => { if (P !== pejabat) { P.g.visible = false; g.add(P.g); } beriBayang(P.g); return { P, f: 0, x: 0, z: 0, laju: 0, ada: false }; };
-  const sopir = aktor(buatWarga(alat, { nomor: 25 })), bapak = aktor(pejabat), kawal = [0, 1].map((nomor) => aktor(buatPengawal(alat, { nomor }))), massa = [0, 1, 2, 3].map((n) => aktor(buatWarga(alat, { nomor: 31 + n * 3 }))), tonton = PENONTON.map(({ nomor, gaya }) => Object.assign(aktor(buatWarga(alat, { nomor })), { gaya })), semua = [sopir, bapak, ...kawal];
-  const ojek = MENEPI.map(({ gaya }) => { const m = rakit('motor'); m.visible = false; const o = Object.assign(aktor(pemotor(alat, m.userData.ciri)), { gaya, m, v: 0, zm: 0, maju: false }); return o; }), ramai = [...massa, ...tonton, ...ojek];
+  const sopir = aktor(buatWarga(alat, { nomor: 25 })), bapak = aktor(pejabat), kawal = [0, 1].map((nomor) => aktor(buatPengawal(alat, { nomor }))), massa = [0, 1, 2, 3].map((n) => aktor(buatWarga(alat, { nomor: 31 + n * 3 }))), tonton = PENONTON.map(({ nomor, gaya }) => Object.assign(aktor(buatWarga(alat, { nomor, siku: true })), { gaya })), semua = [sopir, bapak, ...kawal];
+  const ojek = MENEPI.map(({ gaya }) => { const m = rakit('motor'); m.visible = false; const o = Object.assign(aktor(pemotor(alat, { ...m.userData.ciri, siku: true })), { gaya, m, v: 0, zm: 0, maju: false }); return o; }), ramai = [...massa, ...tonton, ...ojek];
   for (const o of ramai) if (o.gaya && o.gaya !== 'sinis') pegangHp(o);
   const bayangan = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: pijarTex, color: '#05070f', transparent: true, opacity: 0.5, depthWrite: false }), 4 + ramai.length); bayangan.frustumCulled = false; g.add(bayangan);
   const T = new THREE.Vector3(), A = new THREE.Vector3(), O = new THREE.Object3D(), pintu = pegas(), goyang = pegas(), daun = pegas(); let kini = null, lakon = null, korban = null, motorM = null, rumah = null, tandaM = null;
@@ -46,7 +46,8 @@ export function buatMaaf(alat, { adegan, pejabat, bukaPintu, bukaSopir, rakit, m
     if (v > 0.25) hadap(P.g, atan2(-A.x, -A.z), 7, dt); return min(1, o.laju / 0.8);
   }
   const lengan = (o, kiri, kanan, dt, cepat = 7) => { lentur(o.P.tangan[0].rotation, kiri[0], kiri[1] ?? 0, kiri[2] ?? 0, cepat, dt); lentur(o.P.tangan[1].rotation, kanan[0], kanan[1] ?? 0, kanan[2] ?? 0, cepat, dt); };
-  const ayun = (o, dt) => { const l = sin(o.f) * min(1, o.laju / 1.5) * antara(0.42, 0.8, mulus((o.laju - 2.6) / 1.6)), tekuk = 0.5 * mulus((o.laju - 2.6) / 1.6); lengan(o, [tekuk - l], [tekuk + l], dt, 14); lentur(o.P.badan.rotation, -0.05 - 0.16 * mulus((o.laju - 2.6) / 1.6), l * 0.1, 0, 9, dt); };
+  const siku = (o, kiri, kanan, dt, cepat = 8) => { if (!o.P.siku) return; lentur(o.P.siku[0].rotation, kiri[0], kiri[1] ?? 0, kiri[2] ?? 0, cepat, dt); lentur(o.P.siku[1].rotation, kanan[0], kanan[1] ?? 0, kanan[2] ?? 0, cepat, dt); };
+  const ayun = (o, dt) => { const l = sin(o.f) * min(1, o.laju / 1.5) * antara(0.42, 0.8, mulus((o.laju - 2.6) / 1.6)), tekuk = 0.5 * mulus((o.laju - 2.6) / 1.6); lengan(o, [tekuk - l], [tekuk + l], dt, 14); siku(o, [0.22 + max(0, l) * 0.25], [0.22 + max(0, -l) * 0.25], dt, 14); lentur(o.P.badan.rotation, -0.05 - 0.16 * mulus((o.laju - 2.6) / 1.6), l * 0.1, 0, 9, dt); };
   const lihat = (o, x, z, dt, cepat = 5) => hadap(o.P.g, atan2(-(x - o.x), -(z - o.z)), cepat, dt);
   const keluar = (o, q) => { const dalam = 1 - mulus(q / 0.14); o.P.g.position.y -= 0.6 * dalam; if (dalam > 0) o.P.badan.rotation.x = min(o.P.badan.rotation.x, -0.5 * dalam); }; // muncul dari dalam mobilnya
   // Turun dari mobil: duduk di jok -> memutar badan ke pintu -> menapak (truk: ke pijakan dulu) -> berdiri -> melangkah keluar. v = 0 duduk, 1 berdiri di luar. Naiknya dibalik.
@@ -169,17 +170,34 @@ export function buatMaaf(alat, { adegan, pejabat, bukaPintu, bukaSopir, rakit, m
 
   // ===== penonton: merekam, berkomentar, lalu lanjut jalan =====
   function pegangHp(o) {
-    const { hp: G, bahan: W } = alat.sekali('hpPenonton', () => ({ hp: { badan: new THREE.BoxGeometry(0.085, 0.17, 0.016), kamera: new THREE.BoxGeometry(0.032, 0.046, 0.008), layar: new THREE.PlaneGeometry(0.074, 0.15) }, bahan: { badan: alat.std('#181c26', 0.35, 0.5), layar: new THREE.MeshBasicMaterial({ color: '#bfe6ff' }) } }));
-    const q = new THREE.Group(), M = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); q.add(m); }; M(G.badan, W.badan, 0, 0, 0); M(G.kamera, W.badan, -0.022, 0.05, -0.011); M(G.layar, W.layar, 0, 0, 0.0095);
-    q.position.set(0, -0.6, -0.03); q.visible = false; o.hp = q; o.P.tangan[1].add(q); o.sorot = pijar('#eef5ff', 0.5, 0, true); o.sorot.position.set(-0.022, 0.05, -0.06); q.add(o.sorot);
+    const { hp: G, bahan: W } = alat.sekali('hpPenonton', () => ({ hp: { badan: new THREE.BoxGeometry(0.068, 0.136, 0.011), kamera: new THREE.BoxGeometry(0.024, 0.034, 0.005), layar: new THREE.PlaneGeometry(0.058, 0.118) }, bahan: { badan: alat.std('#181c26', 0.35, 0.5), layar: new THREE.MeshBasicMaterial({ color: '#bfe6ff' }) } }));
+    const q = new THREE.Group(), M = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); q.add(m); }; M(G.badan, W.badan, 0, 0, 0); M(G.kamera, W.badan, -0.018, 0.036, -0.007); M(G.layar, W.layar, 0, 0, 0.0065);
+    q.position.set(0, 1.32, -0.36); q.visible = false; o.hp = q; o.P.badan.add(q); o.sorot = pijar('#eef5ff', 0.45, 0, true); o.sorot.position.set(-0.018, 0.036, -0.05); q.add(o.sorot);
   }
-  // Merekam: 'rekam' dua tangan dengan layar melintang, 'tinggi' satu tangan diacungkan lewat kepala orang di depannya
+  const P_HP = new THREE.Vector3(), M_HP = new THREE.Matrix4();
+  // Merekam: 'rekam' siku menekuk wajar memegang layar melintang di depan dada, 'tinggi' satu tangan diacungkan agak menekuk
   function merekam(o, n, dt, naik, putar = 0) {
-    const wk = kini.wk + n * 2.3, mantap = sin(wk * 1.3) * 0.03, tinggi = o.gaya === 'tinggi', a = (tinggi ? 2.02 : 1.5) * naik + 0.08 * (1 - naik) + mantap;
-    lengan(o, tinggi ? [0.35 * naik, 0, -0.55 * naik] : [a, 0, 0.3 * naik], [a, 0, (tinggi ? -0.06 : -0.3) * naik], dt, 8); lentur(o.P.badan.rotation, 0.03 * naik, putar + sin(wk * 0.7) * 0.05 * naik, 0, 6, dt);
-    o.hp.visible = naik > 0.04; o.hp.rotation.set(-a, 0, tinggi ? 0 : PI / 2 + 0.28); const kilat = (wk * 0.4) % 1; o.sorot.material.opacity = naik * (tinggi ? 0.55 : kilat < 0.07 && !kini.tenang ? 1 : 0.25); o.sorot.scale.setScalar(!tinggi && kilat < 0.07 && !kini.tenang ? 1 : 0.42);
+    const wk = kini.wk + n * 2.3, mantap = sin(wk * 1.3) * 0.025, tinggi = o.gaya === 'tinggi';
+    if (tinggi) {
+      lengan(o, [0.24 * naik, 0, -0.1 * naik], [1.42 * naik + mantap, 0, -0.14 * naik], dt, 8);
+      siku(o, [0.42 * naik, 0, 0.14 * naik], [0.78 * naik, 0, -0.06 * naik], dt, 8);
+    } else {
+      lengan(o, [0.64 * naik + mantap, 0, -0.1 * naik], [0.64 * naik + mantap, 0, 0.1 * naik], dt, 8);
+      siku(o, [1.42 * naik, 0.12 * naik, 0.54 * naik], [1.42 * naik, -0.12 * naik, -0.54 * naik], dt, 8);
+    }
+    lentur(o.P.badan.rotation, (tinggi ? 0.02 : -0.03) * naik, putar + sin(wk * 0.7) * 0.05 * naik, 0, 6, dt);
+    o.hp.visible = naik > 0.12;
+    if (o.hp.visible) {
+      const t1 = o.P.tangan[1], s1 = o.P.siku?.[1];
+      t1.updateMatrix(); s1?.updateMatrix();
+      M_HP.copy(t1.matrix); if (s1) M_HP.multiply(s1.matrix);
+      P_HP.set(0, s1 ? -0.32 : -0.56, -0.02).applyMatrix4(M_HP);
+      o.hp.position.set(tinggi ? P_HP.x : P_HP.x * 0.25, P_HP.y + (tinggi ? 0.02 : 0.01), P_HP.z - 0.015);
+      o.hp.rotation.set(tinggi ? 0.12 * naik : 0.16 * naik, 0, tinggi ? 0.06 : PI / 2);
+    }
+    const kilat = (wk * 0.4) % 1; o.sorot.material.opacity = naik * (tinggi ? 0.55 : kilat < 0.07 && !kini.tenang ? 1 : 0.25); o.sorot.scale.setScalar(!tinggi && kilat < 0.07 && !kini.tenang ? 1 : 0.42);
   }
-  const mencibir = (o, n, dt, putar = 0) => { const wk = kini.wk + n * 1.9, f = (wk * 0.22) % 1, tunjuk = mulus(f / 0.08) * (1 - mulus((f - 0.4) / 0.1)); lengan(o, [0.5, 0, 0.5 * (1 - tunjuk * 0.5)], [antara(0.5, 1.5 + sin(wk * 9) * 0.1, tunjuk), 0, antara(-0.5, 0.02, tunjuk)], dt, 7); lentur(o.P.badan.rotation, -0.05 * tunjuk, putar + sin(wk * 3.4) * 0.09 * (1 - tunjuk), 0, 7, dt); }; // geleng-geleng sambil bersedekap, lalu menunjuk
+  const mencibir = (o, n, dt, putar = 0) => { const wk = kini.wk + n * 1.9, f = (wk * 0.22) % 1, tunjuk = mulus(f / 0.08) * (1 - mulus((f - 0.4) / 0.1)); lengan(o, [0.3, 0, 0.15], [antara(0.3, 1.3 + sin(wk * 9) * 0.1, tunjuk), 0, antara(-0.15, 0.02, tunjuk)], dt, 7); siku(o, [1.05, 0, 0.55 * (1 - tunjuk * 0.3)], [antara(1.05, 0.25, tunjuk), 0, antara(-0.55, 0, tunjuk)], dt, 7); lentur(o.P.badan.rotation, -0.05 * tunjuk, putar + sin(wk * 3.4) * 0.09 * (1 - tunjuk), 0, 7, dt); }; // geleng-geleng sambil bersedekap, lalu menunjuk
 
   function gerakTonton(t, w, dt) {
     const pusat = lakon.temu; tonton.forEach((o, n) => {
@@ -200,8 +218,8 @@ export function buatMaaf(alat, { adegan, pejabat, bukaPintu, bukaSopir, rakit, m
     });
   }
   function duduk(o, naik, gaya, dt) {
-    const { P, m } = o; if (!P.g.visible) { P.g.visible = true; P.tangan.forEach((r) => r.rotation.set(1.05, 0, 0)); P.badan.rotation.set(-0.12, 0, 0); } m.userData.pengendara.visible = false; const y = o.ym; P.g.position.set(o.xm + sin(y) * 0.27, 0.12, o.zm + Math.cos(y) * 0.27); P.g.rotation.y = y; o.x = P.g.position.x; o.z = P.g.position.z;
-    P.kaki.forEach((k, i) => { k.rotation.set(antara(1.35, i ? 1.35 : 0.5, naik), 0, (i ? 0.1 : -0.1 - 0.28 * naik)); P.lutut[i].rotation.x = antara(-1.35, i ? -1.35 : -0.42, naik); }); if (naik > 0.02) gaya(); else { lengan(o, [1.05], [1.05], dt, 9); lentur(P.badan.rotation, -0.12, 0, 0, 7, dt); if (o.hp) o.hp.visible = false; }
+    const { P, m } = o; if (!P.g.visible) { P.g.visible = true; P.tangan.forEach((r) => r.rotation.set(0.65, 0, 0)); P.siku?.forEach((r) => r.rotation.set(0.52, 0, 0)); P.badan.rotation.set(-0.12, 0, 0); } m.userData.pengendara.visible = false; const y = o.ym; P.g.position.set(o.xm + sin(y) * 0.27, 0.12, o.zm + Math.cos(y) * 0.27); P.g.rotation.y = y; o.x = P.g.position.x; o.z = P.g.position.z;
+    P.kaki.forEach((k, i) => { k.rotation.set(antara(1.35, i ? 1.35 : 0.5, naik), 0, (i ? 0.1 : -0.1 - 0.28 * naik)); P.lutut[i].rotation.x = antara(-1.35, i ? -1.35 : -0.42, naik); }); if (naik > 0.02) gaya(); else { lengan(o, [0.65], [0.65], dt, 9); siku(o, [0.52], [0.52], dt, 9); lentur(P.badan.rotation, -0.12, 0, 0, 7, dt); if (o.hp) o.hp.visible = false; }
   }
   const taruh = (o) => { o.m.position.set(g.position.x + o.xm, 0, o.zm); o.m.rotation.set(0, o.ym, 0); };
 

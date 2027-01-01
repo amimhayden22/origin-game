@@ -15,7 +15,7 @@
   let kanvas = $state(), game;
   let tiga = $state(true), siap = $state(false);
   let info = $state({ layar: 'MENU' });
-  let hud = $state({ jarak: 0, energi: 100, laju: 0, teks: '', sirine: false, pacu: false, protes: 0, dada: false, incar: false, rawan: 0, larang: false, tiba: 0 });
+  let hud = $state({ jarak: 0, energi: 100, laju: 0, teks: '', sirine: false, pacu: false, protes: 0, dada: false, incar: false, rawan: 0, larang: false, tiba: 0, lampuMerah: null });
   let suara = $state(true), panel = $state('utama');
   const KET_MUTU = { rendah: 'Paling ringan, buat HP yang gampang panas.', sedang: 'Ada bayangan, lampu berpendar, sama berkas cahaya. Pas buat HP.', tinggi: 'Semua efek nyala, plus pantulan di jalan basah. Cocok buat laptop.' };
   // pilihan grafik: HP mulai dari Sedang, laptop dari Tinggi; pilihan terakhir diingat
@@ -79,6 +79,10 @@
     if (l === 'PLAYING' && (k === 's' || k === 'ArrowUp' || k === '8')) { e.preventDefault(); if (!bantu.sekali) game.input.sirine = tekan; else if (tekan && !e.repeat) game.input.sirine = !game.input.sirine; return; }
     if (!tekan) return;
     if (k === 'Escape') return game.jeda();
+    if (l === 'PLAYING' && hud.lampuMerah) {
+      if (k === '1') { e.preventDefault(); return game.pilihLampu('terobos'); }
+      if (k === '2') { e.preventDefault(); return game.pilihLampu('tunggu'); }
+    }
     if (l === 'PLAYING' && (k === 'k' || k === ' ')) { e.preventDefault(); return game.klakson(); }
     if (l === 'PLAYING' && (k === 'w' || k === 'ArrowDown' || k === '2')) { e.preventDefault(); if (!e.repeat) game.dada(); return; }
     if (e.target.closest?.('button,a,summary,input')) return;
@@ -89,9 +93,11 @@
     cegahTahan(node); node.addEventListener('pointerdown', (e) => { e.preventDefault(); game?.[aksi](); }); node.addEventListener('click', (e) => { if (e.detail === 0) game?.[aksi](); });
   }
   // rapor di akhir permainan
-  const predikat = $derived(info.nilai >= 85 ? 'Pejabat Teladan' : info.nilai >= 65 ? 'Pejabat Bijaksana' : info.nilai >= 40 ? 'Lumayan, Masih Bisa Lebih Baik' : 'Perlu Banyak Belajar');
+  const predikat = $derived(info.penjara ? 'Masuk Penjara' : info.nilai >= 85 ? 'Pejabat Teladan' : info.nilai >= 65 ? 'Pejabat Bijaksana' : info.nilai >= 40 ? 'Lumayan, Masih Bisa Lebih Baik' : 'Perlu Banyak Belajar');
   const pesanBijak = $derived(
-    info.sirine > 20 && info.sirine * 0.8 >= info.senggolan * 4 ? 'Sirine itu buat keadaan darurat, bukan biar cepat sampai rapat.'
+    info.penjara ? 'Menerobos lampu merah hingga menabrak pejalan kaki bukan lagi sekadar teguran. Pejabat pun harus dipenjara mempertanggungjawabkan perbuatannya.'
+    : info.terobos > 0 ? 'Lampu merah itu buat berhenti bersama, bukan diterobos pakai tot tot.'
+    : info.sirine > 20 && info.sirine * 0.8 >= info.senggolan * 4 ? 'Sirine itu buat keadaan darurat, bukan biar cepat sampai rapat.'
     : info.kena > 1 ? 'Dekat sama warga itu bagus, tapi jangan kebanyakan gaya. Yang ditunggu warga itu kerjanya.'
     : info.senggolan > 5 ? 'Jalan ini milik bersama. Pejabat yang baik ikut antre, sama seperti warganya.'
     : info.layar === 'SAMPAI' ? 'Jabatan itu amanah. Sampai tujuan tanpa merugikan orang lain, itu baru hebat.'
@@ -127,6 +133,7 @@
     <li><span class="panduan__ikon"><Ikon nama="hand" /></span><div><strong>Dada</strong><p>Pejabat nyapa dari atap, warga jadi adem. Jangan keseringan, nanti ada asasin yang nimpuk. Tekan lagi buat nunduk.</p></div></li>
     <li><span class="panduan__ikon panduan__ikon--petir"><Ikon nama="zap" /></span><div><strong>Petir kuning</strong><p>Ambil di jalan, energi pulih lebih cepat.</p></div></li>
     <li><span class="panduan__ikon"><Ikon nama="megaphone" /></span><div><strong>Protes warga</strong><p>Kalau penuh, kamu dihentikan. Nyetir santun bikin reda lagi.</p></div></li>
+    <li><span class="panduan__ikon"><Ikon nama="circle-alert" /></span><div><strong>Lampu merah</strong><p>Di persimpangan, K 1 berhenti. Bisa tunggu lampu hijau, atau nekat tot tot — tapi siap-siap disoraki dan dilempari warga.</p></div></li>
     <li><span class="panduan__ikon"><Ikon nama="map-pin" /></span><div><strong>Balai Warga</strong><p>Tujuannya {TUJUAN / 1000} km. Sampai sana gerbangnya dibuka, dan kamu dapat rapor.</p></div></li>
   </ul>
   <p class="awal__kecil awal__papan">Keyboard: panah buat belok, <kbd>S</kbd> buat tot tot, <kbd>K</kbd> buat tin tin, <kbd>W</kbd> buat dada dan nunduk, <kbd>Esc</kbd> buat jeda, <kbd>F</kbd> buat layar penuh.</p>
@@ -189,6 +196,28 @@
         {/if}
       </div>
       {#if tiga && hud.teks}<p class="pentas__teks" aria-hidden="true">{hud.teks}</p>{/if}
+      {#if hud.lampuMerah}
+        {@const lm = hud.lampuMerah}
+        {@const namaSimpang = lm.akhir ? 'Pertigaan Balai Warga' : lm.jenis === 'perempatan' ? 'Perempatan' : lm.jenis === 'pertigaan-kanan' ? 'Pertigaan (belok kanan)' : 'Pertigaan (belok kiri)'}
+        <div class="lampu-merah" role="dialog" aria-label="Pilihan di lampu merah">
+          <div class="lampu-merah__kepala">
+            <span class="lampu-merah__titik" class:lampu-merah__titik--kuning={lm.kuning} aria-hidden="true"></span>
+            <div>
+              <strong>{lm.kuning ? 'Sebentar lagi hijau' : 'Lampu merah!'}</strong>
+              <span>{namaSimpang}{lm.tunggu && !lm.kuning ? ` · Tunggu ${lm.detik} dtk` : ''}</span>
+            </div>
+          </div>
+          <div class="lampu-merah__aksi">
+            {#if !lm.tunggu}
+              <button class="btn btn--danger" type="button" onclick={() => game.pilihLampu('terobos')}><Ikon nama="siren" />{lm.akhir ? 'Tot tot, motong jalan!' : 'Tot tot, terobos!'}<span class="tombol-pc">(1 / S)</span></button>
+              <button class="btn btn--success" type="button" onclick={() => game.pilihLampu('tunggu')}><Ikon nama="circle-check" />Tunggu lampu hijau<span class="tombol-pc">(2)</span></button>
+            {:else if !lm.kuning}
+              <p class="lampu-merah__tunggu">Menunggu lampu hijau ({lm.detik} detik)...</p>
+              <button class="btn btn--outline-danger btn--sm" type="button" onclick={() => game.pilihLampu('terobos')}><Ikon nama="siren" />{lm.akhir ? 'Ga sabar? Tot tot, motong jalan!' : 'Ga sabar? Tot tot, terobos!'}<span class="tombol-pc">(S)</span></button>
+            {/if}
+          </div>
+        </div>
+      {/if}
       <div class="pentas__kendali" class:pentas__kendali--otomatis={hud.tiba} inert={!!hud.tiba} role="group" aria-label="Kontrol" oncontextmenu={(e) => e.preventDefault()}>
         <button class="tuas" type="button" use:tahan={'left'} aria-label="Belok kiri"><Ikon nama="arrow-left" /><span aria-hidden="true">Kiri</span></button>
         <button class="tuas" type="button" use:tahan={'right'} aria-label="Belok kanan"><Ikon nama="arrow-right" /><span aria-hidden="true">Kanan</span></button>
@@ -203,7 +232,7 @@
       <button class="tuas pentas__lewati" type="button" onclick={() => (raporSiap = true)}>Lihat rapor</button>
     {:else if akhir}
       <div class="card panel-bola pentas__panel">
-        <h2 class="card__title">{info.layar === 'SAMPAI' ? 'Sampai di Balai Warga!' : 'Dihentikan warga!'}</h2>
+        <h2 class="card__title">{info.layar === 'SAMPAI' ? 'Sampai di Balai Warga!' : info.penjara ? 'Pejabat Dipenjara!' : 'Dihentikan warga!'}</h2>
         <p class="rapor__nilai"><b>{info.nilai}</b><span>{predikat}</span></p>
         <dl class="rapor">
           <div><dt>Jarak</dt><dd>{info.jarak.toLocaleString('id-ID')} m</dd></div>
@@ -212,6 +241,8 @@
           <div><dt>Sirine</dt><dd>{info.sirine} dtk</dd></div>
           <div><dt>Dada</dt><dd>{info.sapa}</dd></div>
           <div><dt>Kena timpuk</dt><dd>{info.kena}</dd></div>
+          <div><dt>Patuh lampu</dt><dd>{info.lampuTunggu ?? 0}</dd></div>
+          <div><dt>Terobos lampu</dt><dd>{info.terobos ?? 0}</dd></div>
         </dl>
         <p class="card__text">{pesanBijak}</p>
         <button class="btn btn--primary btn--block" type="button" onclick={main}>Main lagi<span class="tombol-pc">(Enter)</span></button>

@@ -67,6 +67,7 @@ export const ASET = {
   pelataran: { grup: 'Lingkungan', nama: 'Pelataran', berkas: 'lingkungan/pelataran.js', buat: A.pelataran, tampil: satu, ukuran: [55.2, 0.16, 60], segitiga: 200, gambar: 1, wajib: ['geo', 'bahan'] },
   'balai-warga': { grup: 'Lingkungan', nama: 'Balai Warga dan gerbangnya', berkas: 'lingkungan/balai-warga.js', buat: A.balaiWarga, ukuran: [90, 13.8, 96.6], segitiga: 20000, gambar: 18, lantai: true, wajib: ['userData.bukaGerbang', 'userData.gerbang.0', 'userData.gerbang.1'], gerak: (h, t) => h.userData.bukaGerbang(0.5 - 0.5 * Math.cos(t * 0.8)) },
   pertigaan: { grup: 'Lingkungan', nama: 'Pertigaan Balai Warga', berkas: 'lingkungan/pertigaan.js', buat: A.pertigaan, ukuran: [280, 7.9, 47], segitiga: 9000, gambar: 22, wajib: ['userData.simpang', 'userData.henti', 'userData.lajur.0', 'userData.lampu'], gerak: (h, t) => h.userData.lampu(t % 4 > 2) },
+  simpang: { grup: 'Lingkungan', nama: 'Simpang lampu merah', berkas: 'lingkungan/simpang.js', buat: A.simpangJalan, ukuran: [192, 6.7, 60], segitiga: 7000, gambar: 22, wajib: ['userData.jenis', 'userData.henti', 'userData.lampu', 'userData.titikWarga.0'], gerak: (h, t) => h.userData.lampu(['merah', 'kuning', 'hijau'][Math.floor(t / 1.5) % 3]) },
   gedung: { grup: 'Lingkungan', nama: 'Gedung kota', berkas: 'lingkungan/gedung.js', buat: () => A.buatKota(22.7)(60), tampil: (daftar) => new THREE.Group().add(...daftar), segitiga: 10000, gambar: 2, wajib: ['0'] },
 };
 

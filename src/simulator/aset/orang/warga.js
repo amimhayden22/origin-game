@@ -17,6 +17,6 @@ export function ciriWarga(alat, nomor = 0) {
   };
 }
 
-export default function warga(alat, { nomor = 0 } = {}) {
-  const hasil = orang(alat, { ...ciriWarga(alat, nomor), kerumunan: true }); hasil.g.scale.setScalar(alat.acak(0.95, 1.08)); return hasil;
+export default function warga(alat, { nomor = 0, siku = false } = {}) {
+  const hasil = orang(alat, { ...ciriWarga(alat, nomor), kerumunan: true, siku }); hasil.g.scale.setScalar(alat.acak(0.95, 1.08)); return hasil;
 }

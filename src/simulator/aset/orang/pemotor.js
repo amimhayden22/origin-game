@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { helm, pipa } from '../kendaraan/bagian/motor-dasar.js';
 import orang, { bentukOrang, selubung, warnaOrang } from './orang.js';
 
-export default function pemotor(alat, { helm: warnaHelm, jaket, kulit, sepatu } = {}) {
+export default function pemotor(alat, { helm: warnaHelm, jaket, kulit, sepatu, siku = false } = {}) {
   const { B, Rakit, sekali, std } = alat, G = bentukOrang(alat), W = warnaOrang(alat), k = new Rakit();
   const kain = sekali('kainPemotor', () => ({ tas: std('#33415e', 0.82), saku: std('#263149', 0.82), helm: std('#e8ecf4', 0.24, 0.1) }));
   const bentuk = sekali('bentukPemotor', () => ({
@@ -16,7 +16,7 @@ export default function pemotor(alat, { helm: warnaHelm, jaket, kulit, sepatu } 
   }));
   helm(k, 'helm', { x: 0, y: 0, z: 0 }, { kaca: 'kaca' }); // kacanya terangkat, jadi mukanya kelihatan waktu ngomel
   const hasil = orang(alat, {
-    baju: jaket ?? B.jaket, celana: B.celana, kulit: kulit ?? W.kulit[0], sepatu: sepatu ?? B.sepatu, rambut: null,
+    baju: jaket ?? B.jaket, celana: B.celana, kulit: kulit ?? W.kulit[0], sepatu: sepatu ?? B.sepatu, rambut: null, siku,
     tambahan: (b, M) => b.add(M(bentuk.tas, kain.tas, 0, 1.17, 0.165), M(bentuk.saku, kain.saku, 0, 1.13, 0.237), M(bentuk.lis, W.baju[4], 0, 1.14, -0.108), ...bentuk.tali.map((g) => M(g, kain.saku))),
     aksesoris: (kepala) => { kepala.remove(...kepala.children.filter((m) => m.geometry === G.telinga)); kepala.add(k.jadi({ helm: warnaHelm ?? kain.helm, kaca: B.kaca, gelap: B.gelap, sarung: B.sarung })); }, // telinganya tertutup helm
   });
